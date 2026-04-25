@@ -1,0 +1,98 @@
+import { Injectable, NotFoundException, GoneException, Logger } from '@nestjs/common';
+import { PrismaService } from '../../prisma/prisma.service';
+import { RedisService } from '../../redis/redis.service';
+import * as geoip from 'geoip-lite';
+import { UAParser } from 'ua-parser-js';
+import * as bcrypt from 'bcrypt';
+
+const LINK_CACHE_TTL = 3600;
+
+@Injectable()
+export class RedirectService {
+  private readonly logger = new Logger(RedirectService.name);
+
+  constructor(
+    private prisma: PrismaService,
+    private redis: RedisService,
+  ) {}
+
+  async resolveCode(code: string): Promise<any> {
+    let link = await this.redis.getJson<any>(`link:${code}`);
+
+    if (!link) {
+      link = await this.prisma.link.findFirst({
+        where: {
+          OR: [{ shortCode: code }, { customAlias: code }],
+          isActive: true,
+        },
+        include: { domain: { select: { domain: true } } },
+      });
+
+      if (link) {
+        await this.redis.setJson(`link:${code}`, link, LINK_CACHE_TTL);
+      }
+    }
+
+    if (!link) throw new NotFoundException('Link not found');
+
+    if (link.expiresAt && new Date(link.expiresAt) < new Date()) {
+      await this.redis.del(`link:${code}`);
+      throw new GoneException('This link has expired');
+    }
+
+    return link;
+  }
+
+  async verifyPassword(link: any, password: string): Promise<boolean> {
+    if (!link.passwordHash) return true;
+    return bcrypt.compare(password, link.passwordHash);
+  }
+
+  async recordClick(
+    linkId: string,
+    ip: string,
+    userAgent: string,
+    referer: string,
+  ) {
+    try {
+      const geo = geoip.lookup(ip);
+      const parser = new UAParser(userAgent);
+      const ua = parser.getResult();
+
+      const device = ua.device.type || 'desktop';
+      const browser = ua.browser.name || 'Unknown';
+      const os = ua.os.name || 'Unknown';
+
+      await Promise.all([
+        this.prisma.click.create({
+          data: {
+            linkId,
+            ip,
+            country: geo?.country || null,
+            city: geo?.city || null,
+            device,
+            browser,
+            os,
+            referer: referer ? this.cleanReferer(referer) : null,
+            userAgent: userAgent?.substring(0, 500),
+          },
+        }),
+        this.prisma.link.update({
+          where: { id: linkId },
+          data: { totalClicks: { increment: 1 } },
+        }),
+      ]);
+    } catch (err) {
+      this.logger.error('Failed to record click', err);
+    }
+  }
+
+  private cleanReferer(referer: string): string {
+    try {
+      const url = new URL(referer);
+      return url.hostname;
+    } catch {
+      return referer.substring(0, 255);
+    }
+  }
+}

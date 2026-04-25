@@ -1,0 +1,214 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  username     String   @unique
+  passwordHash String?
+  displayName  String?
+  bio          String?
+  avatarId     String?
+  role         UserRole @default(USER)
+  isActive     Boolean  @default(true)
+
+  googleId String? @unique
+  githubId String? @unique
+  appleId  String? @unique
+
+  patreonUrl  String?
+  donationUrl String?
+
+  dailyLinkLimit   Int?
+  monthlyLinkLimit Int?
+  yearlyLinkLimit  Int?
+
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  lastLoginAt DateTime?
+
+  links          Link[]
+  images         Image[]
+  domains        Domain[]
+  bannedUser     Ban[]           @relation("BannedUser")
+  issuedBans     Ban[]           @relation("IssuedBy")
+  apiKeys        ApiKey[]
+  passwordResets PasswordReset[]
+
+  @@index([email])
+  @@index([username])
+  @@map("users")
+}
+
+model Link {
+  id     String @id @default(uuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  originalUrl    String
+  shortCode      String  @unique
+  customAlias    String? @unique
+  domainId       String?
+  domain         Domain? @relation(fields: [domainId], references: [id], onDelete: SetNull)
+
+  title          String?
+  description    String?
+  previewImageId String?
+  tags           String[] @default([])
+
+  expiresAt    DateTime?
+  passwordHash String?
+  isActive     Boolean   @default(true)
+
+  totalClicks Int @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  clicks     Click[]
+  dailyStats DailyStats[]
+
+  @@index([shortCode])
+  @@index([userId])
+  @@index([customAlias])
+  @@index([expiresAt])
+  @@map("links")
+}
+
+model Click {
+  id     String @id @default(uuid())
+  linkId String
+  link   Link   @relation(fields: [linkId], references: [id], onDelete: Cascade)
+
+  ip        String?
+  country   String?
+  city      String?
+  device    String?
+  browser   String?
+  os        String?
+  referer   String?
+  userAgent String?
+
+  clickedAt DateTime @default(now())
+
+  @@index([linkId])
+  @@index([clickedAt])
+  @@index([country])
+  @@map("clicks")
+}
+
+model DailyStats {
+  id     String   @id @default(uuid())
+  linkId String
+  link   Link     @relation(fields: [linkId], references: [id], onDelete: Cascade)
+  date   DateTime @db.Date
+  clicks Int      @default(0)
+
+  @@unique([linkId, date])
+  @@index([linkId])
+  @@index([date])
+  @@map("daily_stats")
+}
+
+model Image {
+  id     String @id @default(uuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  filename String
+  hash     String
+  size     Int
+  mimeType String
+  width    Int?
+  height   Int?
+  isActive Boolean @default(true)
+
+  createdAt DateTime @default(now())
+
+  @@unique([userId, hash])
+  @@index([userId])
+  @@map("images")
+}
+
+model Domain {
+  id     String @id @default(uuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  domain      String  @unique
+  isVerified  Boolean @default(false)
+  isActive    Boolean @default(true)
+  verifyToken String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  links Link[]
+
+  @@index([userId])
+  @@index([domain])
+  @@map("domains")
+}
+
+model Ban {
+  id     String @id @default(uuid())
+  userId String
+  user   User   @relation("BannedUser", fields: [userId], references: [id], onDelete: Cascade)
+
+  issuedById String
+  issuedBy   User   @relation("IssuedBy", fields: [issuedById], references: [id])
+
+  reason    String?
+  expiresAt DateTime?
+  isActive  Boolean   @default(true)
+
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([isActive])
+  @@map("bans")
+}
+
+model ApiKey {
+  id     String @id @default(uuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  name       String
+  keyHash    String    @unique
+  prefix     String
+  isActive   Boolean   @default(true)
+  lastUsedAt DateTime?
+
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([keyHash])
+  @@map("api_keys")
+}
+
+model PasswordReset {
+  id     String @id @default(uuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  token     String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+
+  createdAt DateTime @default(now())
+
+  @@index([token])
+  @@map("password_resets")
+}
