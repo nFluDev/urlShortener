@@ -11,7 +11,7 @@ export class HealthController {
   ) {}
 
   @Public()
-  @Get('api/health')
+  @Get('health')
   async health() {
     const checks: Record<string, string> = {};
 

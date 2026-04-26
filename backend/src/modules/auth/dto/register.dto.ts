@@ -1,4 +1,4 @@
-import { IsEmail, IsString, MinLength, MaxLength, Matches, IsOptional } from 'class-validator';
+import { IsEmail, IsString, MinLength, MaxLength, Matches, IsOptional, IsBoolean, Equals } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
 const RESERVED_USERNAMES = ['admin', 'root', 'system', 'api', 'support', 'help', 'billing',
@@ -28,4 +28,9 @@ export class RegisterDto {
   @IsString()
   @MaxLength(60)
   displayName?: string;
+
+  @ApiProperty({ example: true })
+  @IsBoolean()
+  @Equals(true, { message: 'You must accept the Terms of Service to register' })
+  acceptedTerms: boolean;
 }

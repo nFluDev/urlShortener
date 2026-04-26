@@ -70,7 +70,7 @@ export class RedirectController {
   }
 
   @Public()
-  @Post('api/redirect/:code/verify')
+  @Post('redirect/:code/verify')
   @HttpCode(HttpStatus.OK)
   async verifyLinkPassword(
     @Param('code') code: string,
