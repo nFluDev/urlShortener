@@ -3,8 +3,8 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { adminApi } from '@/lib/api';
-import { formatDate, timeAgo } from '@/lib/utils';
-import { Shield, Ban, CheckCircle, Search, ChevronDown, Loader2 } from 'lucide-react';
+import { timeAgo } from '@/lib/utils';
+import { Shield, Ban, CheckCircle, Search, Loader2, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { motion } from 'framer-motion';
 
@@ -15,6 +15,7 @@ export default function AdminUsersPage() {
   const [banModal, setBanModal] = useState<{ userId: string; username: string } | null>(null);
   const [banReason, setBanReason] = useState('');
   const [banExpiry, setBanExpiry] = useState('');
+  const [deleteConfirm, setDeleteConfirm] = useState<{ userId: string; username: string } | null>(null);
 
   const { data, isLoading } = useQuery({
     queryKey: ['admin', 'users', page, search],
@@ -36,6 +37,16 @@ export default function AdminUsersPage() {
   const unbanMutation = useMutation({
     mutationFn: (id: string) => adminApi.unbanUser(id),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['admin', 'users'] }); toast.success('User unbanned'); },
+    onError: (err: any) => toast.error(err.message),
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => adminApi.deleteUser(id),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['admin', 'users'] });
+      setDeleteConfirm(null);
+      toast.success('User permanently deleted');
+    },
     onError: (err: any) => toast.error(err.message),
   });
 
@@ -98,20 +109,31 @@ export default function AdminUsersPage() {
                       </span>
                     )}
                   </td>
-                  <td className="px-5 py-3 text-right">
-                    {isBanned ? (
-                      <button onClick={() => unbanMutation.mutate(user.id)} disabled={unbanMutation.isPending}
-                        className="text-xs px-3 py-1.5 rounded-lg transition-all"
-                        style={{ background: 'rgba(16,185,129,0.1)', color: '#34d399', border: '1px solid rgba(16,185,129,0.2)' }}>
-                        Unban
-                      </button>
-                    ) : (
-                      <button onClick={() => setBanModal({ userId: user.id, username: user.username })}
-                        className="text-xs px-3 py-1.5 rounded-lg transition-all"
-                        style={{ background: 'rgba(239,68,68,0.1)', color: '#f87171', border: '1px solid rgba(239,68,68,0.2)' }}>
-                        Ban
-                      </button>
-                    )}
+                  <td className="px-5 py-3">
+                    <div className="flex items-center justify-end gap-2">
+                      {isBanned ? (
+                        <button onClick={() => unbanMutation.mutate(user.id)} disabled={unbanMutation.isPending}
+                          className="text-xs px-3 py-1.5 rounded-lg transition-all"
+                          style={{ background: 'rgba(16,185,129,0.1)', color: '#34d399', border: '1px solid rgba(16,185,129,0.2)' }}>
+                          Unban
+                        </button>
+                      ) : (
+                        <button onClick={() => setBanModal({ userId: user.id, username: user.username })}
+                          className="text-xs px-3 py-1.5 rounded-lg transition-all"
+                          style={{ background: 'rgba(239,68,68,0.1)', color: '#f87171', border: '1px solid rgba(239,68,68,0.2)' }}>
+                          Ban
+                        </button>
+                      )}
+                      {user.role !== 'ADMIN' && (
+                        <button
+                          onClick={() => setDeleteConfirm({ userId: user.id, username: user.username })}
+                          className="p-1.5 rounded-lg hover:bg-red-500/20 text-slate-500 hover:text-red-400 transition-colors"
+                          title="Permanently delete user"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
                   </td>
                 </motion.tr>
               );
@@ -151,10 +173,45 @@ export default function AdminUsersPage() {
                 <button onClick={() => setBanModal(null)} className="btn-secondary flex-1">Cancel</button>
                 <button onClick={() => banMutation.mutate({ id: banModal.userId, reason: banReason, expiresAt: banExpiry || undefined })}
                   disabled={banMutation.isPending}
-                  className="btn-danger flex-1 flex items-center justify-center gap-2">
+                  className="flex-1 flex items-center justify-center gap-2 px-4 py-2 rounded-xl font-medium text-sm transition-all"
+                  style={{ background: 'rgba(239,68,68,0.2)', color: '#f87171', border: '1px solid rgba(239,68,68,0.3)' }}>
                   {banMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : null} Ban User
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Confirmation Modal */}
+      {deleteConfirm && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          style={{ background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(4px)' }}>
+          <div className="w-full max-w-md card">
+            <div className="flex items-center gap-3 mb-4">
+              <div className="w-10 h-10 rounded-xl flex items-center justify-center"
+                style={{ background: 'rgba(239,68,68,0.15)' }}>
+                <Trash2 className="w-5 h-5 text-red-400" />
+              </div>
+              <div>
+                <h2 className="font-semibold">Permanently Delete User</h2>
+                <p className="text-slate-400 text-sm">@{deleteConfirm.username}</p>
+              </div>
+            </div>
+            <div className="p-3 rounded-xl mb-4 text-sm text-red-300"
+              style={{ background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.2)' }}>
+              This will permanently delete the user and <strong>all their data</strong> (links, analytics, images, API keys). This action cannot be undone.
+            </div>
+            <div className="flex gap-3">
+              <button onClick={() => setDeleteConfirm(null)} className="btn-secondary flex-1">Cancel</button>
+              <button
+                onClick={() => deleteMutation.mutate(deleteConfirm.userId)}
+                disabled={deleteMutation.isPending}
+                className="flex-1 flex items-center justify-center gap-2 px-4 py-2 rounded-xl font-medium text-sm transition-all"
+                style={{ background: 'rgba(239,68,68,0.25)', color: '#f87171', border: '1px solid rgba(239,68,68,0.4)' }}>
+                {deleteMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
+                Delete Permanently
+              </button>
             </div>
           </div>
         </div>

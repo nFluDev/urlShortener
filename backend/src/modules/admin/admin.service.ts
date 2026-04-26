@@ -110,6 +110,15 @@ export class AdminService {
     return this.prisma.user.update({ where: { id: userId }, data: { role: 'USER' } });
   }
 
+  async deleteUser(adminId: string, userId: string) {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw new NotFoundException('User not found');
+    if (user.role === 'ADMIN') throw new ForbiddenException('Cannot delete an admin user');
+    if (adminId === userId) throw new BadRequestException('Cannot delete yourself');
+
+    await this.prisma.user.delete({ where: { id: userId } });
+  }
+
   async getAllLinks(options: { page: number; limit: number; search?: string; userId?: string }) {
     const { page = 1, limit = 20, search, userId } = options;
     const skip = (page - 1) * limit;

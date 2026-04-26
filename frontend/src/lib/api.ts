@@ -85,6 +85,7 @@ export const adminApi = {
   promote: (id: string) => api.post(`/admin/users/${id}/promote`),
   demote: (id: string) => api.post(`/admin/users/${id}/demote`),
   deleteLink: (id: string) => api.delete(`/admin/links/${id}`),
+  deleteUser: (id: string) => api.delete(`/admin/users/${id}`),
 };
 
 export default api;

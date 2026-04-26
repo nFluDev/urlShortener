@@ -129,4 +129,12 @@ export class AdminController {
     await this.admin.deleteLink(admin.id, id);
     return { success: true, message: 'Link deleted' };
   }
+
+  @Delete('users/:id')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Permanently delete a user and all their data' })
+  async deleteUser(@CurrentUser() admin: any, @Param('id') id: string) {
+    await this.admin.deleteUser(admin.id, id);
+    return { success: true, message: 'User permanently deleted' };
+  }
 }
