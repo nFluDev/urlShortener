@@ -7,10 +7,26 @@ const inter = Inter({ subsets: ['latin'] });
 
 export const metadata: Metadata = {
   title: {
-    default: 'nFlu.dev — URL Shortener',
+    default: 'nFlu.dev — Free URL Shortener with Analytics',
     template: '%s | nFlu.dev',
   },
-  description: 'Professional URL shortener with advanced analytics, custom domains, and team features.',
+  description: 'Free URL shortener with real-time analytics, custom domains, password protection, and QR codes. Shorten links instantly — no account required.',
+  keywords: ['url shortener', 'link shortener', 'custom domain', 'link analytics', 'qr code generator', 'short link'],
+  authors: [{ name: 'nFlu.dev' }],
+  metadataBase: new URL('https://r.nflu.dev'),
+  openGraph: {
+    type: 'website',
+    url: 'https://r.nflu.dev',
+    title: 'nFlu.dev — Free URL Shortener with Analytics',
+    description: 'Shorten URLs, track clicks, use custom domains, and generate QR codes. Free forever.',
+    siteName: 'nFlu.dev',
+  },
+  twitter: {
+    card: 'summary',
+    title: 'nFlu.dev — Free URL Shortener',
+    description: 'Shorten URLs, track clicks, use custom domains. Free forever.',
+  },
+  robots: { index: true, follow: true },
   icons: { icon: '/favicon.ico' },
 };
 

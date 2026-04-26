@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { ArrowRight, Link2, BarChart2, Shield, Globe, Zap, Users } from 'lucide-react';
 import { useAuthStore } from '@/store/auth-store';
+import { Logo } from '@/components/logo';
 
 const features = [
   { icon: Zap, title: 'Lightning Fast', desc: 'Redis-cached redirects with sub-millisecond latency.' },
@@ -21,7 +22,7 @@ export default function HomePage() {
     <div className="min-h-screen flex flex-col">
       {/* Navbar */}
       <nav className="flex items-center justify-between px-6 py-4 glass border-b border-white/5">
-        <span className="text-xl font-bold gradient-text">nFlu.dev</span>
+        <Logo />
         <div className="flex items-center gap-3">
           {user ? (
             <Link href="/dashboard" className="btn-primary">

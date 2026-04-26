@@ -73,7 +73,7 @@ http {
         }
 
         # ── Known frontend app routes ──
-        location ~ ^/(dashboard|login|register|forgot-password|reset-password|settings|admin|domains|analytics|profile)(/.*)?$ {
+        location ~ ^/(dashboard|links|login|register|forgot-password|reset-password|settings|admin|domains|analytics|profile)(/.*)?$ {
             proxy_pass http://frontend;
             proxy_http_version 1.1;
             proxy_set_header Host $host;

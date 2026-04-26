@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { Logo } from '@/components/logo';
 import {
   LayoutDashboard,
   Link2,
@@ -21,10 +22,10 @@ import { toast } from 'sonner';
 
 const navItems = [
   { href: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
-  { href: '/dashboard/links', icon: Link2, label: 'Links' },
-  { href: '/dashboard/analytics', icon: BarChart2, label: 'Analytics' },
-  { href: '/dashboard/domains', icon: Globe, label: 'Domains' },
-  { href: '/dashboard/settings', icon: Settings, label: 'Settings' },
+  { href: '/links', icon: Link2, label: 'Links' },
+  { href: '/analytics', icon: BarChart2, label: 'Analytics' },
+  { href: '/domains', icon: Globe, label: 'Domains' },
+  { href: '/settings', icon: Settings, label: 'Settings' },
 ];
 
 export function Sidebar() {
@@ -44,7 +45,7 @@ export function Sidebar() {
       style={{ background: 'rgba(10, 14, 26, 0.95)', borderRight: '1px solid rgba(255,255,255,0.06)' }}>
       {/* Logo */}
       <div className="p-5 border-b border-white/5">
-        <Link href="/dashboard" className="text-xl font-bold gradient-text">nFlu.dev</Link>
+        <Link href="/dashboard"><Logo /></Link>
       </div>
 
       {/* Nav */}
