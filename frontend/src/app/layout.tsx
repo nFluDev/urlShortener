@@ -27,7 +27,11 @@ export const metadata: Metadata = {
     description: 'Shorten URLs, track clicks, use custom domains. Free forever.',
   },
   robots: { index: true, follow: true },
-  icons: { icon: '/favicon.ico' },
+  icons: {
+    icon: '/favicon.svg',
+    shortcut: '/favicon.svg',
+    apple: '/favicon.svg',
+  },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

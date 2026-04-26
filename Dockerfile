@@ -54,6 +54,8 @@ COPY --from=frontend-build /app/frontend/public ./frontend/public
 # ── Config files ─────────────────────────────────
 COPY ecosystem.config.js .
 COPY nginx.conf.template /etc/nginx/nginx.conf.template
+COPY db ./db
+RUN chmod +x ./db
 
 # ── Uploads dir ──────────────────────────────────
 RUN mkdir -p /app/uploads && chmod 777 /app/uploads

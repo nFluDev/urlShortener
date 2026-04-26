@@ -1,0 +1,14 @@
+<svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#6366f1"/>
+      <stop offset="1" stop-color="#a855f7"/>
+    </linearGradient>
+  </defs>
+  <!-- Top link pill -->
+  <rect x="2" y="3" width="20" height="12" rx="6" stroke="url(#g)" stroke-width="2.5" fill="none"/>
+  <!-- Bottom link pill -->
+  <rect x="10" y="17" width="20" height="12" rx="6" stroke="url(#g)" stroke-width="2.5" fill="none"/>
+  <!-- Overlap mask (matches page background) -->
+  <rect x="10" y="11" width="12" height="6" fill="#0a0e1a"/>
+</svg>
