@@ -8,11 +8,12 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../prisma/prisma.service';
 import { createHash } from 'crypto';
-import { join, extname } from 'path';
+import { join } from 'path';
 import { mkdirSync, existsSync } from 'fs';
 import * as sharp from 'sharp';
 
 const ALLOWED_MIME = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+const AVATAR_SIZE = 256;
 
 @Injectable()
 export class ImagesService {
@@ -29,11 +30,8 @@ export class ImagesService {
     }
   }
 
-  async uploadImage(
-    userId: string,
-    file: Express.Multer.File,
-  ) {
-    const maxPerUser = this.config.get<number>('uploads.maxImagesPerUser', 7);
+  async uploadImage(userId: string, file: Express.Multer.File) {
+    const maxPerUser = this.config.get<number>('uploads.maxImagesPerUser', 9);
 
     if (!ALLOWED_MIME.includes(file.mimetype)) {
       throw new BadRequestException('Invalid file type. Allowed: JPEG, PNG, WebP, GIF');
@@ -47,6 +45,10 @@ export class ImagesService {
 
     if (existing) {
       if (!existing.isActive) {
+        const activeCount = await this.prisma.image.count({ where: { userId, isActive: true } });
+        if (activeCount >= maxPerUser) {
+          throw new ForbiddenException(`Maximum of ${maxPerUser} images reached. Delete one first.`);
+        }
         await this.prisma.image.update({ where: { id: existing.id }, data: { isActive: true } });
       }
       return existing;
@@ -63,11 +65,9 @@ export class ImagesService {
     const filename = `${hash}.webp`;
     const filepath = join(userDir, filename);
 
-    const metadata = await sharp(file.buffer).metadata();
-
     await sharp(file.buffer)
-      .resize({ width: 1200, height: 1200, fit: 'inside', withoutEnlargement: true })
-      .webp({ quality: 82 })
+      .resize({ width: AVATAR_SIZE, height: AVATAR_SIZE, fit: 'cover', withoutEnlargement: true })
+      .webp({ quality: 85 })
       .toFile(filepath);
 
     const { size: fileSize } = require('fs').statSync(filepath);
@@ -79,8 +79,8 @@ export class ImagesService {
         hash,
         size: fileSize,
         mimeType: 'image/webp',
-        width: metadata.width,
-        height: metadata.height,
+        width: AVATAR_SIZE,
+        height: AVATAR_SIZE,
       },
     });
 
@@ -99,6 +99,11 @@ export class ImagesService {
     if (!image) throw new NotFoundException('Image not found');
 
     await this.prisma.image.update({ where: { id: imageId }, data: { isActive: false } });
+
+    await this.prisma.user.updateMany({
+      where: { id: userId, avatarId: imageId },
+      data: { avatarId: null },
+    });
   }
 
   getImageUrl(image: any): string {

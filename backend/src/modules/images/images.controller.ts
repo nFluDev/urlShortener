@@ -23,7 +23,7 @@ export class ImagesController {
   constructor(private images: ImagesService) {}
 
   @Post('upload')
-  @ApiOperation({ summary: 'Upload image (max 7 per user, auto WebP conversion)' })
+  @ApiOperation({ summary: 'Upload image (max 9 per user, auto WebP 256x256 conversion)' })
   @ApiConsumes('multipart/form-data')
   @UseInterceptors(
     FileInterceptor('file', {

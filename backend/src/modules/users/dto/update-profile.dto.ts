@@ -24,8 +24,8 @@ export class UpdateProfileDto {
   @IsUrl({}, { message: 'Invalid donation URL' })
   donationUrl?: string;
 
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({ nullable: true })
   @IsOptional()
   @IsString()
-  avatarId?: string;
+  avatarId?: string | null;
 }

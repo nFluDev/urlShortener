@@ -63,6 +63,25 @@ export class AuthController {
   }
 
   @Public()
+  @Post('verify-email')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Verify email with code' })
+  async verifyEmail(@Body() body: { email: string; code: string }, @Res({ passthrough: true }) res: Response) {
+    const result = await this.auth.verifyEmail(body.email, body.code);
+    this.setAuthCookie(res, result.token);
+    return { success: true, data: result };
+  }
+
+  @Public()
+  @Post('resend-verification')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Resend email verification code' })
+  async resendVerification(@Body() body: { email: string }) {
+    await this.auth.resendVerification(body.email);
+    return { success: true, message: 'Verification code sent if account exists' };
+  }
+
+  @Public()
   @Post('forgot-password')
   @HttpCode(HttpStatus.OK)
   async forgotPassword(@Body() dto: ForgotPasswordDto) {

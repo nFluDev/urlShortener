@@ -5,8 +5,10 @@ export interface User {
   displayName?: string;
   bio?: string;
   avatarId?: string;
+  avatarUrl?: string;
   role: 'USER' | 'ADMIN';
   isActive: boolean;
+  isEmailVerified?: boolean;
   patreonUrl?: string;
   donationUrl?: string;
   createdAt: string;

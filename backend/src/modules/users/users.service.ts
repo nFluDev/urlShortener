@@ -3,14 +3,21 @@ import {
   NotFoundException,
   ForbiddenException,
   ConflictException,
+  BadRequestException,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
+import { MailService } from '../mail/mail.service';
 import { UpdateProfileDto } from './dto/update-profile.dto';
-import { createHash, randomBytes } from 'crypto';
+import { createHash, randomBytes, randomInt } from 'crypto';
+import * as bcrypt from 'bcrypt';
 
 @Injectable()
 export class UsersService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private mail: MailService,
+  ) {}
 
   async getProfile(userId: string) {
     const user = await this.prisma.user.findUnique({
@@ -23,6 +30,7 @@ export class UsersService {
         bio: true,
         avatarId: true,
         role: true,
+        isEmailVerified: true,
         patreonUrl: true,
         donationUrl: true,
         createdAt: true,
@@ -31,7 +39,14 @@ export class UsersService {
       },
     });
     if (!user) throw new NotFoundException('User not found');
-    return user;
+
+    let avatarUrl: string | null = null;
+    if (user.avatarId) {
+      const img = await this.prisma.image.findFirst({ where: { id: user.avatarId, userId } });
+      if (img) avatarUrl = `/uploads/${img.filename}`;
+    }
+
+    return { ...user, avatarUrl };
   }
 
   async getPublicProfile(username: string) {
@@ -54,7 +69,7 @@ export class UsersService {
   }
 
   async updateProfile(userId: string, dto: UpdateProfileDto) {
-    return this.prisma.user.update({
+    const updated = await this.prisma.user.update({
       where: { id: userId },
       data: dto,
       select: {
@@ -66,8 +81,114 @@ export class UsersService {
         avatarId: true,
         patreonUrl: true,
         donationUrl: true,
+        isEmailVerified: true,
       },
     });
+
+    let avatarUrl: string | null = null;
+    if (updated.avatarId) {
+      const img = await this.prisma.image.findFirst({ where: { id: updated.avatarId, userId } });
+      if (img) avatarUrl = `/uploads/${img.filename}`;
+    }
+
+    return { ...updated, avatarUrl };
+  }
+
+  async changePassword(userId: string, currentPassword: string, newPassword: string) {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user || !user.passwordHash) throw new BadRequestException('Cannot change password for OAuth accounts');
+
+    const valid = await bcrypt.compare(currentPassword, user.passwordHash);
+    if (!valid) throw new UnauthorizedException('Current password is incorrect');
+
+    const passwordHash = await bcrypt.hash(newPassword, 12);
+    await this.prisma.user.update({ where: { id: userId }, data: { passwordHash } });
+  }
+
+  async initiateEmailChange(userId: string, newEmail: string) {
+    const normalized = newEmail.toLowerCase();
+
+    const existing = await this.prisma.user.findUnique({ where: { email: normalized } });
+    if (existing) throw new ConflictException('Email already in use');
+
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw new NotFoundException('User not found');
+
+    await this.prisma.emailVerification.deleteMany({
+      where: { userId, type: { in: ['email_change_old', 'email_change_new'] }, usedAt: null },
+    });
+
+    const code = String(randomInt(100000, 999999));
+    const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
+
+    await this.prisma.emailVerification.create({
+      data: { userId, type: 'email_change_old', code, newEmail: normalized, expiresAt },
+    });
+
+    await this.mail.sendEmailChangeCode(user.email, user.displayName || user.username, code, true);
+  }
+
+  async verifyOldEmailCode(userId: string, code: string) {
+    const verification = await this.prisma.emailVerification.findFirst({
+      where: {
+        userId,
+        type: 'email_change_old',
+        code,
+        usedAt: null,
+        expiresAt: { gt: new Date() },
+      },
+    });
+
+    if (!verification || !verification.newEmail) throw new BadRequestException('Invalid or expired code');
+
+    await this.prisma.emailVerification.update({
+      where: { id: verification.id },
+      data: { usedAt: new Date() },
+    });
+
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw new NotFoundException('User not found');
+
+    const newCode = String(randomInt(100000, 999999));
+    const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
+
+    await this.prisma.emailVerification.create({
+      data: { userId, type: 'email_change_new', code: newCode, newEmail: verification.newEmail, expiresAt },
+    });
+
+    await this.mail.sendEmailChangeCode(verification.newEmail, user.displayName || user.username, newCode, false);
+
+    return { newEmail: verification.newEmail };
+  }
+
+  async verifyNewEmailCode(userId: string, code: string) {
+    const verification = await this.prisma.emailVerification.findFirst({
+      where: {
+        userId,
+        type: 'email_change_new',
+        code,
+        usedAt: null,
+        expiresAt: { gt: new Date() },
+      },
+    });
+
+    if (!verification || !verification.newEmail) throw new BadRequestException('Invalid or expired code');
+
+    const existing = await this.prisma.user.findUnique({ where: { email: verification.newEmail } });
+    if (existing) throw new ConflictException('Email already in use');
+
+    await this.prisma.$transaction([
+      this.prisma.emailVerification.update({
+        where: { id: verification.id },
+        data: { usedAt: new Date() },
+      }),
+      this.prisma.user.update({
+        where: { id: userId },
+        data: { email: verification.newEmail },
+      }),
+    ]);
+
+    return { email: verification.newEmail };
   }
 
   async createApiKey(userId: string, name: string) {

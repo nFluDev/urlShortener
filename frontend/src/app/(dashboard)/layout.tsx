@@ -4,9 +4,10 @@ import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuthStore } from '@/store/auth-store';
 import { Sidebar } from '@/components/layout/sidebar';
+import { usersApi } from '@/lib/api';
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
-  const { user, isLoading } = useAuthStore();
+  const { user, isLoading, setUser } = useAuthStore();
   const router = useRouter();
 
   useEffect(() => {
@@ -14,6 +15,14 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       router.push('/login');
     }
   }, [user, isLoading]);
+
+  useEffect(() => {
+    if (user) {
+      usersApi.me().then((res) => {
+        setUser({ ...user, ...res.data.data });
+      }).catch(() => {});
+    }
+  }, []);
 
   if (isLoading) {
     return (

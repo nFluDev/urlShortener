@@ -115,9 +115,10 @@ export default function RegisterPage() {
   const onSubmit = async (data: FormData) => {
     try {
       const res = await authApi.register(data);
-      setUser(res.data.data.user);
-      toast.success('Account created!');
-      router.push('/dashboard');
+      const email = res.data.data.email;
+      sessionStorage.setItem('pending_verification_email', email);
+      toast.success('Account created! Please verify your email.');
+      router.push(`/verify-email?email=${encodeURIComponent(email)}`);
     } catch (err: any) {
       toast.error(err.message || 'Registration failed');
     }

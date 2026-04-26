@@ -13,7 +13,7 @@ import { MailService } from '../mail/mail.service';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
 import * as bcrypt from 'bcrypt';
-import { randomBytes } from 'crypto';
+import { randomBytes, randomInt } from 'crypto';
 
 const RESERVED_USERNAMES = [
   'admin', 'root', 'system', 'api', 'support', 'help', 'billing',
@@ -54,11 +54,75 @@ export class AuthService {
         username,
         passwordHash,
         displayName: dto.displayName || dto.username,
+        isEmailVerified: false,
       },
     });
 
+    await this.createAndSendVerification(user.id, user.email, user.displayName || user.username);
+
+    return { pending: true, email: user.email };
+  }
+
+  private async createAndSendVerification(userId: string, email: string, name: string) {
+    await this.prisma.emailVerification.deleteMany({
+      where: { userId, type: 'register', usedAt: null },
+    });
+
+    const code = String(randomInt(100000, 999999));
+    const expiresAt = new Date(Date.now() + 24 * 3600000);
+
+    await this.prisma.emailVerification.create({
+      data: { userId, type: 'register', code, expiresAt },
+    });
+
+    await this.mail.sendEmailVerification(email, name, code);
+  }
+
+  async verifyEmail(email: string, code: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { email: email.toLowerCase() },
+    });
+
+    if (!user) throw new BadRequestException('Invalid verification');
+
+    if (user.isEmailVerified) {
+      const token = this.signToken(user.id, user.email, user.role);
+      return { user: this.sanitizeUser(user), token };
+    }
+
+    const verification = await this.prisma.emailVerification.findFirst({
+      where: {
+        userId: user.id,
+        type: 'register',
+        code,
+        usedAt: null,
+        expiresAt: { gt: new Date() },
+      },
+    });
+
+    if (!verification) throw new BadRequestException('Invalid or expired code');
+
+    await this.prisma.$transaction([
+      this.prisma.emailVerification.update({
+        where: { id: verification.id },
+        data: { usedAt: new Date() },
+      }),
+      this.prisma.user.update({
+        where: { id: user.id },
+        data: { isEmailVerified: true },
+      }),
+    ]);
+
+    await this.mail.sendWelcome(user.email, user.displayName || user.username).catch(() => {});
+
     const token = this.signToken(user.id, user.email, user.role);
-    return { user: this.sanitizeUser(user), token };
+    return { user: this.sanitizeUser({ ...user, isEmailVerified: true }), token };
+  }
+
+  async resendVerification(email: string) {
+    const user = await this.prisma.user.findUnique({ where: { email: email.toLowerCase() } });
+    if (!user || user.isEmailVerified) return;
+    await this.createAndSendVerification(user.id, user.email, user.displayName || user.username);
   }
 
   async login(dto: LoginDto) {
@@ -80,6 +144,10 @@ export class AuthService {
     if (!valid) throw new UnauthorizedException('Invalid credentials');
 
     if (!user.isActive) throw new UnauthorizedException('Account is disabled');
+
+    if (!user.isEmailVerified) {
+      throw new UnauthorizedException('EMAIL_NOT_VERIFIED');
+    }
 
     const activeBan = user.bannedUser.find(
       (b) => !b.expiresAt || b.expiresAt > new Date(),
@@ -116,7 +184,7 @@ export class AuthService {
       if (user) {
         user = await this.prisma.user.update({
           where: { id: user.id },
-          data: providerQuery,
+          data: { ...providerQuery, isEmailVerified: true },
         });
       } else {
         const baseUsername = (profile.username || profile.email.split('@')[0])
@@ -135,6 +203,7 @@ export class AuthService {
             email: profile.email,
             username,
             displayName: profile.displayName || username,
+            isEmailVerified: true,
             ...providerQuery,
           },
         });

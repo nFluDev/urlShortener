@@ -23,6 +23,7 @@ model User {
   avatarId     String?
   role         UserRole @default(USER)
   isActive     Boolean  @default(true)
+  isEmailVerified Boolean @default(false)
 
   googleId String? @unique
   githubId String? @unique
@@ -39,13 +40,14 @@ model User {
   updatedAt   DateTime  @updatedAt
   lastLoginAt DateTime?
 
-  links          Link[]
-  images         Image[]
-  domains        Domain[]
-  bannedUser     Ban[]           @relation("BannedUser")
-  issuedBans     Ban[]           @relation("IssuedBy")
-  apiKeys        ApiKey[]
-  passwordResets PasswordReset[]
+  links               Link[]
+  images              Image[]
+  domains             Domain[]
+  bannedUser          Ban[]                @relation("BannedUser")
+  issuedBans          Ban[]                @relation("IssuedBy")
+  apiKeys             ApiKey[]
+  passwordResets      PasswordReset[]
+  emailVerifications  EmailVerification[]
 
   @@index([email])
   @@index([username])
@@ -212,4 +214,21 @@ model PasswordReset {
 
   @@index([token])
   @@map("password_resets")
+}
+
+model EmailVerification {
+  id     String @id @default(uuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  type      String
+  code      String
+  newEmail  String?
+  expiresAt DateTime
+  usedAt    DateTime?
+
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@map("email_verifications")
 }

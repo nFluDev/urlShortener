@@ -14,12 +14,33 @@ import { UsersService } from './users.service';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Public } from '../../common/decorators/public.decorator';
-import { IsString, IsNotEmpty } from 'class-validator';
+import { IsString, IsNotEmpty, MinLength, IsEmail } from 'class-validator';
 
 class CreateApiKeyDto {
   @IsString()
   @IsNotEmpty()
   name: string;
+}
+
+class ChangePasswordDto {
+  @IsString()
+  @IsNotEmpty()
+  currentPassword: string;
+
+  @IsString()
+  @MinLength(8)
+  newPassword: string;
+}
+
+class InitiateEmailChangeDto {
+  @IsEmail()
+  newEmail: string;
+}
+
+class VerifyCodeDto {
+  @IsString()
+  @IsNotEmpty()
+  code: string;
 }
 
 @ApiTags('users')
@@ -43,6 +64,34 @@ export class UsersController {
   @Patch('me')
   async updateProfile(@CurrentUser() user: any, @Body() dto: UpdateProfileDto) {
     return { success: true, data: await this.users.updateProfile(user.id, dto) };
+  }
+
+  @Post('me/change-password')
+  @HttpCode(HttpStatus.OK)
+  async changePassword(@CurrentUser() user: any, @Body() dto: ChangePasswordDto) {
+    await this.users.changePassword(user.id, dto.currentPassword, dto.newPassword);
+    return { success: true, message: 'Password changed successfully' };
+  }
+
+  @Post('me/email-change/initiate')
+  @HttpCode(HttpStatus.OK)
+  async initiateEmailChange(@CurrentUser() user: any, @Body() dto: InitiateEmailChangeDto) {
+    await this.users.initiateEmailChange(user.id, dto.newEmail);
+    return { success: true, message: 'Verification code sent to your current email' };
+  }
+
+  @Post('me/email-change/verify-old')
+  @HttpCode(HttpStatus.OK)
+  async verifyOldEmailCode(@CurrentUser() user: any, @Body() dto: VerifyCodeDto) {
+    const result = await this.users.verifyOldEmailCode(user.id, dto.code);
+    return { success: true, data: result, message: 'Code sent to new email' };
+  }
+
+  @Post('me/email-change/verify-new')
+  @HttpCode(HttpStatus.OK)
+  async verifyNewEmailCode(@CurrentUser() user: any, @Body() dto: VerifyCodeDto) {
+    const result = await this.users.verifyNewEmailCode(user.id, dto.code);
+    return { success: true, data: result, message: 'Email changed successfully' };
   }
 
   @Delete('me')

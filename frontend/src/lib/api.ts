@@ -19,6 +19,8 @@ export const authApi = {
   login: (data: any) => api.post('/auth/login', data),
   logout: () => api.post('/auth/logout'),
   me: () => api.get('/auth/me'),
+  verifyEmail: (email: string, code: string) => api.post('/auth/verify-email', { email, code }),
+  resendVerification: (email: string) => api.post('/auth/resend-verification', { email }),
   forgotPassword: (email: string) => api.post('/auth/forgot-password', { email }),
   resetPassword: (token: string, password: string) => api.post('/auth/reset-password', { token, password }),
 };
@@ -60,6 +62,14 @@ export const usersApi = {
   publicProfile: (username: string) => api.get(`/users/profile/${username}`),
   updateProfile: (data: any) => api.patch('/users/me', data),
   deleteAccount: () => api.delete('/users/me'),
+  changePassword: (currentPassword: string, newPassword: string) =>
+    api.post('/users/me/change-password', { currentPassword, newPassword }),
+  initiateEmailChange: (newEmail: string) =>
+    api.post('/users/me/email-change/initiate', { newEmail }),
+  verifyOldEmailCode: (code: string) =>
+    api.post('/users/me/email-change/verify-old', { code }),
+  verifyNewEmailCode: (code: string) =>
+    api.post('/users/me/email-change/verify-new', { code }),
   getApiKeys: () => api.get('/users/me/api-keys'),
   createApiKey: (name: string) => api.post('/users/me/api-keys', { name }),
   revokeApiKey: (id: string) => api.delete(`/users/me/api-keys/${id}`),

@@ -35,7 +35,21 @@ export default function LoginPage() {
       toast.success('Welcome back!');
       router.push('/dashboard');
     } catch (err: any) {
-      toast.error(err.message || 'Invalid credentials');
+      const msg = err.message || '';
+      if (msg.includes('EMAIL_NOT_VERIFIED')) {
+        const isEmail = data.identifier.includes('@');
+        if (isEmail) {
+          sessionStorage.setItem('pending_verification_email', data.identifier);
+          toast.error('Please verify your email first.');
+          router.push(`/verify-email?email=${encodeURIComponent(data.identifier)}`);
+        } else {
+          toast.error('Email not verified. Please check your inbox and verify your email.', {
+            action: { label: 'Resend', onClick: () => router.push('/verify-email') },
+          });
+        }
+        return;
+      }
+      toast.error(msg || 'Invalid credentials');
     }
   };
 

@@ -1,23 +1,22 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { Logo } from '@/components/logo';
 import {
   LayoutDashboard,
   Link2,
   BarChart2,
   Globe,
-  Settings,
+  Code2,
   Shield,
   LogOut,
   ChevronRight,
+  Settings,
 } from 'lucide-react';
-import { motion } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/store/auth-store';
 import { authApi } from '@/lib/api';
-import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 
 const navItems = [
@@ -25,7 +24,7 @@ const navItems = [
   { href: '/links', icon: Link2, label: 'Links' },
   { href: '/analytics', icon: BarChart2, label: 'Analytics' },
   { href: '/domains', icon: Globe, label: 'Domains' },
-  { href: '/settings', icon: Settings, label: 'Settings' },
+  { href: '/developer-settings', icon: Code2, label: 'Developer Settings' },
 ];
 
 export function Sidebar() {
@@ -39,6 +38,8 @@ export function Sidebar() {
     router.push('/login');
     toast.success('Logged out');
   };
+
+  const initials = (user?.displayName || user?.username || 'U')[0].toUpperCase();
 
   return (
     <aside className="h-screen w-60 flex flex-col"
@@ -88,18 +89,40 @@ export function Sidebar() {
         )}
       </nav>
 
-      {/* User */}
+      {/* User section */}
       <div className="p-3 border-t border-white/5">
-        <div className="flex items-center gap-3 px-3 py-2.5 rounded-xl glass-hover cursor-pointer">
-          <div className="w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold flex-shrink-0"
-            style={{ background: 'linear-gradient(135deg, #6366f1, #8b5cf6)' }}>
-            {(user?.displayName || user?.username || 'U')[0].toUpperCase()}
-          </div>
-          <div className="flex-1 min-w-0">
-            <p className="text-sm font-medium truncate">{user?.displayName || user?.username}</p>
-            <p className="text-xs text-slate-500 truncate">@{user?.username}</p>
-          </div>
-          <button onClick={handleLogout} className="text-slate-500 hover:text-red-400 transition-colors p-1">
+        <div className="flex items-center gap-2">
+          <Link
+            href="/profile"
+            className={cn(
+              'flex-1 flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all min-w-0',
+              pathname === '/profile'
+                ? 'text-white'
+                : 'text-slate-300 hover:text-white hover:bg-white/5',
+            )}
+            style={pathname === '/profile' ? { background: 'rgba(99,102,241,0.15)' } : {}}
+          >
+            <div className="w-8 h-8 rounded-full flex-shrink-0 overflow-hidden"
+              style={{ background: 'linear-gradient(135deg, #6366f1, #8b5cf6)' }}>
+              {user?.avatarUrl ? (
+                <img src={user.avatarUrl} alt="avatar" className="w-full h-full object-cover" />
+              ) : (
+                <span className="w-full h-full flex items-center justify-center text-sm font-bold text-white">
+                  {initials}
+                </span>
+              )}
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-medium truncate">{user?.displayName || user?.username}</p>
+              <p className="text-xs text-slate-500 truncate">@{user?.username}</p>
+            </div>
+            <Settings className="w-3.5 h-3.5 flex-shrink-0 opacity-40" />
+          </Link>
+          <button
+            onClick={handleLogout}
+            className="text-slate-500 hover:text-red-400 transition-colors p-2 rounded-xl hover:bg-white/5 flex-shrink-0"
+            title="Log out"
+          >
             <LogOut className="w-4 h-4" />
           </button>
         </div>
