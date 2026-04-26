@@ -10,12 +10,14 @@ export class AnalyticsService {
     const link = await this.prisma.link.findFirst({ where: { id: linkId, userId } });
     if (!link) throw new NotFoundException('Link not found');
 
-    const from = startOfDay(subDays(new Date(), days));
+    const allTime = days === 0;
+    const from = allTime ? new Date(0) : startOfDay(subDays(new Date(), days));
+    const chartFrom = allTime ? startOfDay(subDays(new Date(), 365)) : from;
     const to = endOfDay(new Date());
 
     const [clicks, dailyStats, countries, devices, browsers, referers] = await Promise.all([
       this.prisma.click.count({ where: { linkId, clickedAt: { gte: from, lte: to } } }),
-      this.getDailyClicks(linkId, from, to),
+      this.getDailyClicks(linkId, chartFrom, to),
       this.getGroupedStats(linkId, 'country', from, to),
       this.getGroupedStats(linkId, 'device', from, to),
       this.getGroupedStats(linkId, 'browser', from, to),
@@ -34,7 +36,9 @@ export class AnalyticsService {
   }
 
   async getUserAnalytics(userId: string, days = 30) {
-    const from = startOfDay(subDays(new Date(), days));
+    const allTime = days === 0;
+    const from = allTime ? new Date(0) : startOfDay(subDays(new Date(), days));
+    const chartFrom = allTime ? startOfDay(subDays(new Date(), 365)) : from;
     const to = endOfDay(new Date());
 
     const links = await this.prisma.link.findMany({
@@ -65,7 +69,7 @@ export class AnalyticsService {
         this.prisma.click.count({
           where: { linkId: { in: linkIds }, clickedAt: { gte: from, lte: to } },
         }),
-        this.getAggregatedDailyClicks(linkIds, from, to),
+        this.getAggregatedDailyClicks(linkIds, chartFrom, to),
         this.getTopLinks(userId, from, to),
         this.getAggregatedGroupedStats(linkIds, 'country', from, to),
         this.getAggregatedGroupedStats(linkIds, 'device', from, to),
@@ -86,7 +90,9 @@ export class AnalyticsService {
   }
 
   async getAdminAnalytics(days = 30) {
-    const from = startOfDay(subDays(new Date(), days));
+    const allTime = days === 0;
+    const from = allTime ? new Date(0) : startOfDay(subDays(new Date(), days));
+    const chartFrom = allTime ? startOfDay(subDays(new Date(), 365)) : from;
     const to = endOfDay(new Date());
 
     const [totalUsers, totalLinks, totalClicks, periodClicks, newUsers, dailyClicks] =
@@ -96,7 +102,7 @@ export class AnalyticsService {
         this.prisma.click.count(),
         this.prisma.click.count({ where: { clickedAt: { gte: from, lte: to } } }),
         this.prisma.user.count({ where: { createdAt: { gte: from } } }),
-        this.getSystemDailyClicks(from, to),
+        this.getSystemDailyClicks(chartFrom, to),
       ]);
 
     return {

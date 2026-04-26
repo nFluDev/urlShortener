@@ -17,6 +17,34 @@ import { RedirectService } from './redirect.service';
 import { Public } from '../../common/decorators/public.decorator';
 import { IsString } from 'class-validator';
 
+const BOT_PATTERNS = ['bot', 'spider', 'crawler', 'facebookexternalhit', 'twitterbot', 'slackbot',
+  'discordbot', 'whatsapp', 'telegram', 'linkedinbot', 'pinterest', 'embedly', 'quora', 'prerender'];
+
+function isBot(ua: string): boolean {
+  const lower = ua.toLowerCase();
+  return BOT_PATTERNS.some((p) => lower.includes(p));
+}
+
+function buildOgPage(link: any, shortUrl: string): string {
+  const title = link.title || 'Shared Link';
+  const desc = link.description || '';
+  const img = link.previewImageUrl ? `${shortUrl.replace(/\/[^/]+$/, '')}${link.previewImageUrl}` : '';
+  const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  return `<!DOCTYPE html><html><head><meta charset="UTF-8">
+<title>${esc(title)}</title>
+<meta property="og:type" content="website"/>
+<meta property="og:url" content="${esc(shortUrl)}"/>
+<meta property="og:title" content="${esc(title)}"/>
+${desc ? `<meta property="og:description" content="${esc(desc)}"/>` : ''}
+${img ? `<meta property="og:image" content="${esc(img)}"/>` : ''}
+<meta name="twitter:card" content="${img ? 'summary_large_image' : 'summary'}"/>
+<meta name="twitter:title" content="${esc(title)}"/>
+${desc ? `<meta name="twitter:description" content="${esc(desc)}"/>` : ''}
+${img ? `<meta name="twitter:image" content="${esc(img)}"/>` : ''}
+<meta http-equiv="refresh" content="0;url=${esc(link.originalUrl)}"/>
+</head><body><a href="${esc(link.originalUrl)}">Redirecting...</a></body></html>`;
+}
+
 class VerifyPasswordDto {
   @IsString()
   password: string;
@@ -65,6 +93,13 @@ export class RedirectController {
     const referer = req.headers['referer'] || req.headers['referrer'] || '';
 
     setImmediate(() => this.redirect.recordClick(link.id, ip, userAgent, String(referer)));
+
+    if ((link.title || link.description || link.previewImageUrl) && isBot(userAgent)) {
+      const proto = req.headers['x-forwarded-proto'] || 'https';
+      const host = req.headers['host'] || '';
+      const shortUrl = `${proto}://${host}/${code}`;
+      return res.status(200).type('html').send(buildOgPage(link, shortUrl));
+    }
 
     return res.redirect(301, link.originalUrl);
   }

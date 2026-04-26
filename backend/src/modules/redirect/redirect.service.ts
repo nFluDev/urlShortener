@@ -29,6 +29,10 @@ export class RedirectService {
       });
 
       if (link) {
+        if (link.previewImageId) {
+          const img = await this.prisma.image.findUnique({ where: { id: link.previewImageId } });
+          if (img) link.previewImageUrl = `/uploads/${img.filename}`;
+        }
         await this.redis.setJson(`link:${code}`, link, LINK_CACHE_TTL);
       }
     }

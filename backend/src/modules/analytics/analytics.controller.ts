@@ -17,7 +17,7 @@ export class AnalyticsController {
     @CurrentUser() user: any,
     @Query('days', new DefaultValuePipe(30), ParseIntPipe) days: number,
   ) {
-    return { success: true, data: await this.analytics.getUserAnalytics(user.id, Math.min(days, 365)) };
+    return { success: true, data: await this.analytics.getUserAnalytics(user.id, days) };
   }
 
   @Get('links/:id')
@@ -28,7 +28,7 @@ export class AnalyticsController {
     @Param('id') id: string,
     @Query('days', new DefaultValuePipe(30), ParseIntPipe) days: number,
   ) {
-    return { success: true, data: await this.analytics.getLinkAnalytics(user.id, id, Math.min(days, 365)) };
+    return { success: true, data: await this.analytics.getLinkAnalytics(user.id, id, days) };
   }
 
   @Get('admin')
@@ -38,6 +38,6 @@ export class AnalyticsController {
   async getAdminAnalytics(
     @Query('days', new DefaultValuePipe(30), ParseIntPipe) days: number,
   ) {
-    return { success: true, data: await this.analytics.getAdminAnalytics(Math.min(days, 365)) };
+    return { success: true, data: await this.analytics.getAdminAnalytics(days) };
   }
 }

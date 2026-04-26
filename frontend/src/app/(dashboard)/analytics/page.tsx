@@ -16,6 +16,7 @@ const PERIOD_OPTIONS = [
   { label: '30d', days: 30 },
   { label: '90d', days: 90 },
   { label: '1y', days: 365 },
+  { label: 'All', days: 0 },
 ];
 
 const COLORS = ['#6366f1', '#8b5cf6', '#a78bfa', '#c4b5fd', '#ddd6fe'];
@@ -31,7 +32,7 @@ function AnalyticsContent() {
 
   const stats = [
     { label: 'Total Clicks', value: analytics?.totalClicks || 0 },
-    { label: `Last ${days}d`, value: analytics?.periodClicks || 0 },
+    { label: days === 0 ? 'All Time Clicks' : `Last ${days}d`, value: analytics?.periodClicks || 0 },
     { label: 'Countries', value: analytics?.countries?.length || 0 },
     { label: 'Referrers', value: analytics?.referers?.length || 0 },
   ];
