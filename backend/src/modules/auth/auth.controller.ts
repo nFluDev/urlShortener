@@ -32,10 +32,10 @@ export class AuthController {
 
   @Public()
   @Post('register')
-  @ApiOperation({ summary: 'Register new user' })
-  async register(@Body() dto: RegisterDto, @Res({ passthrough: true }) res: Response) {
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({ summary: 'Register new user — returns pending email verification' })
+  async register(@Body() dto: RegisterDto) {
     const result = await this.auth.register(dto);
-    this.setAuthCookie(res, result.token);
     return { success: true, data: result };
   }
 
