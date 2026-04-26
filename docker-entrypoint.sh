@@ -34,10 +34,16 @@ done
 echo "Database ready"
 
 # ── Run Prisma migrations ─────────────────────────────────────────
-echo "Running database migrations..."
 cd /app/backend
-node_modules/.bin/prisma migrate deploy
-echo "Migrations complete"
+MIGRATION_COUNT=$(find prisma/migrations -name "*.sql" 2>/dev/null | wc -l)
+if [ "$MIGRATION_COUNT" -gt 0 ]; then
+  echo "Running database migrations..."
+  node_modules/.bin/prisma migrate deploy
+else
+  echo "No migrations found, pushing schema..."
+  node_modules/.bin/prisma db push --accept-data-loss
+fi
+echo "Schema ready"
 
 cd /app
 mkdir -p /app/uploads
