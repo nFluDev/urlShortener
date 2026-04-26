@@ -1,0 +1,553 @@
+#!/usr/bin/env node
+/**
+ * ./db — URL Shortener Database Management CLI
+ *
+ * Usage: ./db <command> [arguments]
+ * Run:   ./db help
+ */
+'use strict';
+
+const path  = require('path');
+const fs    = require('fs');
+const { spawnSync } = require('child_process');
+
+// ── ANSI Colors ──────────────────────────────────────────────────────────────
+const c = {
+  reset: '\x1b[0m', bold: '\x1b[1m', dim: '\x1b[2m',
+  red: '\x1b[31m', green: '\x1b[32m', yellow: '\x1b[33m',
+  blue: '\x1b[34m', magenta: '\x1b[35m', cyan: '\x1b[36m', white: '\x1b[37m',
+};
+const col = (str, ...codes) => `${codes.join('')}${str}${c.reset}`;
+
+// ── Load .env ────────────────────────────────────────────────────────────────
+function loadEnv() {
+  const candidates = ['.env', '../.env'].map(p => path.resolve(__dirname, p));
+  for (const f of candidates) {
+    if (!fs.existsSync(f)) continue;
+    fs.readFileSync(f, 'utf8').split('\n').forEach(line => {
+      const trimmed = line.trim();
+      if (!trimmed || trimmed.startsWith('#')) return;
+      const eqIdx = trimmed.indexOf('=');
+      if (eqIdx < 1) return;
+      const key = trimmed.slice(0, eqIdx).trim();
+      const val = trimmed.slice(eqIdx + 1).trim().replace(/^['"]|['"]$/g, '');
+      if (!process.env[key]) process.env[key] = val;
+    });
+    break;
+  }
+}
+loadEnv();
+
+// ── Resolve pg & bcrypt from backend ────────────────────────────────────────
+const BACKEND = path.join(__dirname, 'backend');
+let pg, bcrypt;
+
+try {
+  pg = require(path.join(BACKEND, 'node_modules', 'pg'));
+} catch {
+  try { pg = require('pg'); } catch {
+    console.error(col('Error: pg module not found.', c.red));
+    console.error(col('Fix:   cd backend && npm install', c.yellow));
+    process.exit(1);
+  }
+}
+
+try {
+  bcrypt = require(path.join(BACKEND, 'node_modules', 'bcrypt'));
+} catch { bcrypt = null; }
+
+const { Client } = pg;
+
+// ── DB helpers ───────────────────────────────────────────────────────────────
+async function getClient() {
+  const url = process.env.DATABASE_URL;
+  if (!url) {
+    console.error(col('Error: DATABASE_URL is not set in .env', c.red));
+    process.exit(1);
+  }
+  const client = new Client({ connectionString: url });
+  await client.connect();
+  return client;
+}
+
+async function query(sql, params = []) {
+  const client = await getClient();
+  try { return await client.query(sql, params); }
+  finally { await client.end(); }
+}
+
+// ── Output helpers ───────────────────────────────────────────────────────────
+function hr(title = '') {
+  console.log(`\n${col('─'.repeat(60), c.dim)}`);
+  if (title) console.log(col(`  ${title}`, c.bold + c.cyan));
+  console.log(col('─'.repeat(60), c.dim));
+}
+
+function row(label, value = 'N/A', vColor = c.white) {
+  const pad = ' '.repeat(Math.max(1, 22 - label.length));
+  console.log(`  ${col(label + ':', c.dim)}${pad}${col(String(value), vColor)}`);
+}
+
+const ok   = msg => console.log(`\n  ${col('✓', c.green + c.bold)} ${msg}`);
+const fail = msg => console.error(`\n  ${col('✗', c.red + c.bold)} ${msg}`);
+const warn = msg => console.log(`\n  ${col('!', c.yellow + c.bold)} ${msg}`);
+const hint = msg => console.log(`  ${col('→', c.blue)} ${msg}`);
+
+function fmt(n)  { return Number(n || 0).toLocaleString(); }
+function fdt(d)  { if (!d) return 'Never'; return new Date(d).toLocaleString('tr-TR', { dateStyle: 'medium', timeStyle: 'short' }); }
+function ago(d)  {
+  if (!d) return 'Never';
+  const s = Math.round((Date.now() - new Date(d)) / 1000);
+  if (s < 60) return `${s}s ago`;
+  if (s < 3600) return `${Math.floor(s/60)}m ago`;
+  if (s < 86400) return `${Math.floor(s/3600)}h ago`;
+  return `${Math.floor(s/86400)}d ago`;
+}
+
+function genPassword(len = 18) {
+  const chars = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789!@#$%';
+  return Array.from({ length: len }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
+}
+
+// ── COMMANDS ─────────────────────────────────────────────────────────────────
+
+// admin <email> [username] [password]
+async function cmdAdmin([email, username, password]) {
+  if (!email) { fail('Usage: ./db admin <email> [username] [password]'); return; }
+  const email_ = email.toLowerCase();
+
+  const exists = await query('SELECT id, username, role FROM users WHERE email = $1', [email_]);
+
+  if (exists.rows.length) {
+    const u = exists.rows[0];
+    if (u.role === 'ADMIN') { warn(`${col(u.username, c.cyan)} is already ADMIN`); return; }
+    await query("UPDATE users SET role='ADMIN', \"updatedAt\"=now() WHERE id=$1", [u.id]);
+    ok(`Promoted ${col(u.username, c.cyan)} (${email_}) → ADMIN`);
+    return;
+  }
+
+  if (!bcrypt) {
+    fail('bcrypt not available. Run:  cd backend && npm install');
+    hint('Alternative: register via web UI, then run:  ./db admin <email>');
+    return;
+  }
+
+  const uname = (username || email_.split('@')[0]).toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 30) || 'admin';
+  const pwd   = password || genPassword();
+  const hash  = await bcrypt.hash(pwd, 12);
+  const { randomUUID } = require('crypto');
+
+  // Check username uniqueness
+  let finalName = uname;
+  let suffix = 0;
+  while ((await query('SELECT 1 FROM users WHERE username=$1', [finalName])).rows.length) {
+    finalName = `${uname}${++suffix}`;
+  }
+
+  await query(
+    `INSERT INTO users (id, email, username, "passwordHash", role, "displayName", "isActive", "createdAt", "updatedAt")
+     VALUES ($1,$2,$3,$4,'ADMIN',$3,true,now(),now())`,
+    [randomUUID(), email_, finalName, hash]
+  );
+
+  ok(`Admin user created`);
+  row('Email',    email_, c.cyan);
+  row('Username', finalName, c.cyan);
+  row('Password', col(pwd, c.yellow + c.bold));
+  warn('Save this password — it will NOT be shown again.');
+}
+
+// demote <email>
+async function cmdDemote([email]) {
+  if (!email) { fail('Usage: ./db demote <email>'); return; }
+  const r = await query("UPDATE users SET role='USER',\"updatedAt\"=now() WHERE email=$1 RETURNING username", [email.toLowerCase()]);
+  if (!r.rowCount) { fail('User not found'); return; }
+  ok(`Demoted ${col(r.rows[0].username, c.cyan)} → USER`);
+}
+
+// users [--all]
+async function cmdUsers(args) {
+  const all = args.includes('--all');
+  const r = await query(`
+    SELECT u.id, u.email, u.username, u.role, u."isActive", u."createdAt", u."lastLoginAt",
+           count(l.id)::int links,
+           coalesce(sum(l."totalClicks"),0)::int clicks,
+           exists(SELECT 1 FROM bans b WHERE b."userId"=u.id AND b."isActive") banned
+    FROM users u
+    LEFT JOIN links l ON l."userId"=u.id
+    ${all ? '' : 'WHERE u."isActive"=true'}
+    GROUP BY u.id ORDER BY u."createdAt" DESC LIMIT 200
+  `);
+
+  hr(`Users  (${r.rows.length})`);
+  const H = ['EMAIL', 'USERNAME', 'ROLE', 'LINKS', 'CLICKS', 'LAST LOGIN', 'STATUS'];
+  const W = [26, 16, 7, 6, 8, 14, 8];
+  console.log('  ' + H.map((h, i) => col(h.padEnd(W[i]), c.dim)).join(''));
+  console.log('  ' + col('─'.repeat(W.reduce((a,b)=>a+b,4)), c.dim));
+
+  r.rows.forEach(u => {
+    const status = u.banned ? col('banned', c.red) : u.isActive ? col('active', c.green) : col('inactive', c.dim);
+    console.log('  '
+      + u.email.slice(0,24).padEnd(W[0])
+      + col(u.username, c.cyan).padEnd(W[1]+9)
+      + col(u.role, u.role==='ADMIN' ? c.yellow : c.dim).padEnd(W[2]+9)
+      + String(u.links).padEnd(W[3])
+      + String(fmt(u.clicks)).padEnd(W[4])
+      + ago(u.lastLoginAt).padEnd(W[5])
+      + status
+    );
+  });
+}
+
+// user <email>
+async function cmdUser([email]) {
+  if (!email) { fail('Usage: ./db user <email>'); return; }
+  const r = await query(`
+    SELECT u.*,
+           count(l.id)::int links,
+           coalesce(sum(l."totalClicks"),0)::bigint clicks
+    FROM users u LEFT JOIN links l ON l."userId"=u.id
+    WHERE u.email=$1 GROUP BY u.id`, [email.toLowerCase()]);
+  if (!r.rows.length) { fail('User not found'); return; }
+  const u = r.rows[0];
+
+  const bans = await query('SELECT * FROM bans WHERE "userId"=$1 AND "isActive"=true', [u.id]);
+
+  hr(`User: @${u.username}`);
+  row('ID',           u.id, c.dim);
+  row('Email',        u.email, c.cyan);
+  row('Username',     u.username, c.cyan);
+  row('Display Name', u.displayName || '—');
+  row('Role',         u.role, u.role === 'ADMIN' ? c.yellow + c.bold : c.white);
+  row('Active',       u.isActive ? 'Yes' : 'No', u.isActive ? c.green : c.red);
+  row('Links',        fmt(u.links));
+  row('Total Clicks', fmt(u.clicks), c.green);
+  row('Google OAuth', u.googleId ? 'Connected' : '—', u.googleId ? c.green : c.dim);
+  row('GitHub OAuth', u.githubId ? 'Connected' : '—', u.githubId ? c.green : c.dim);
+  row('Patreon',      u.patreonUrl || '—');
+  row('Donation URL', u.donationUrl || '—');
+  row('Joined',       fdt(u.createdAt));
+  row('Last Login',   fdt(u.lastLoginAt));
+
+  if (bans.rows.length) {
+    console.log(`\n  ${col('⛔ BANNED', c.red + c.bold)}`);
+    bans.rows.forEach(b => {
+      row('  Reason',  b.reason || 'No reason given');
+      row('  Expires', b.expiresAt ? fdt(b.expiresAt) : 'Permanent', c.red);
+    });
+  }
+}
+
+// ban <email> [reason] [1h|1d|7d|30d|permanent]
+async function cmdBan([email, reason, duration = 'permanent']) {
+  if (!email) { fail('Usage: ./db ban <email> [reason] [1h|1d|7d|30d|permanent]'); return; }
+
+  let expiresAt = null;
+  if (duration !== 'permanent') {
+    const m = duration.match(/^(\d+)([mhd])$/);
+    if (!m) { fail(`Invalid duration: ${duration}  (examples: 1h, 7d, 30d)`); return; }
+    const mult = { m: 60000, h: 3600000, d: 86400000 }[m[2]];
+    expiresAt = new Date(Date.now() + parseInt(m[1]) * mult);
+  }
+
+  const user = await query('SELECT id, username FROM users WHERE email=$1', [email.toLowerCase()]);
+  if (!user.rows.length) { fail('User not found'); return; }
+  const u = user.rows[0];
+
+  await query('UPDATE bans SET "isActive"=false WHERE "userId"=$1', [u.id]);
+  await query(
+    `INSERT INTO bans (id,"userId","issuedById",reason,"expiresAt","isActive","createdAt")
+     VALUES (gen_random_uuid(),$1,$1,$2,$3,true,now())`,
+    [u.id, reason || null, expiresAt]
+  );
+
+  ok(`Banned ${col(u.username, c.cyan)}`);
+  if (reason) row('Reason', reason);
+  row('Duration', expiresAt ? fdt(expiresAt) : 'Permanent', c.red);
+}
+
+// unban <email>
+async function cmdUnban([email]) {
+  if (!email) { fail('Usage: ./db unban <email>'); return; }
+  const user = await query('SELECT id, username FROM users WHERE email=$1', [email.toLowerCase()]);
+  if (!user.rows.length) { fail('User not found'); return; }
+  const u = user.rows[0];
+  const r = await query('UPDATE bans SET "isActive"=false WHERE "userId"=$1 AND "isActive"=true', [u.id]);
+  if (!r.rowCount) { warn(`No active ban for ${u.username}`); return; }
+  ok(`Unbanned ${col(u.username, c.cyan)}`);
+}
+
+// reset-pw <email> [newpassword]
+async function cmdResetPw([email, newpwd]) {
+  if (!email) { fail('Usage: ./db reset-pw <email> [newpassword]'); return; }
+  if (!bcrypt) { fail('bcrypt not available. Run:  cd backend && npm install'); return; }
+
+  const pwd  = newpwd || genPassword(16);
+  const hash = await bcrypt.hash(pwd, 12);
+  const r    = await query('UPDATE users SET "passwordHash"=$1,"updatedAt"=now() WHERE email=$2 RETURNING username', [hash, email.toLowerCase()]);
+  if (!r.rowCount) { fail('User not found'); return; }
+
+  ok(`Password reset for ${col(r.rows[0].username, c.cyan)}`);
+  row('New Password', col(pwd, c.yellow + c.bold));
+  warn('Share this password securely. It will not be shown again.');
+}
+
+// stats
+async function cmdStats() {
+  hr('Database Statistics');
+  const [U, L, CL, D, I, B] = await Promise.all([
+    query("SELECT count(*)::int total, count(*) FILTER(WHERE role='ADMIN')::int admins, count(*) FILTER(WHERE NOT \"isActive\")::int inactive FROM users"),
+    query('SELECT count(*)::int total, count(*) FILTER(WHERE NOT "isActive")::int inactive, coalesce(sum("totalClicks"),0)::bigint clicks FROM links'),
+    query("SELECT count(*)::int total, count(*) FILTER(WHERE \"clickedAt\">now()-interval'24h')::int today, count(*) FILTER(WHERE \"clickedAt\">now()-interval'30d')::int month FROM clicks"),
+    query('SELECT count(*)::int total, count(*) FILTER(WHERE "isVerified")::int verified FROM domains'),
+    query('SELECT count(*)::int total FROM images WHERE "isActive"'),
+    query('SELECT count(*)::int total FROM bans WHERE "isActive"'),
+  ]);
+  const u = U.rows[0]; const l = L.rows[0]; const cl = CL.rows[0];
+  const d = D.rows[0]; const i = I.rows[0]; const b = B.rows[0];
+
+  console.log(`\n  ${col('USERS', c.bold+c.cyan)}`);
+  row('Total Users',  fmt(u.total));
+  row('Admins',       fmt(u.admins), c.yellow);
+  row('Inactive',     fmt(u.inactive), c.dim);
+  row('Active Bans',  fmt(b.total), b.total > 0 ? c.red : c.green);
+
+  console.log(`\n  ${col('LINKS', c.bold+c.cyan)}`);
+  row('Total Links',  fmt(l.total));
+  row('Active',       fmt(l.total - l.inactive), c.green);
+  row('Total Clicks', fmt(l.clicks), c.green + c.bold);
+
+  console.log(`\n  ${col('CLICKS', c.bold+c.cyan)}`);
+  row('All Time',    fmt(cl.total), c.green);
+  row('Last 24h',    fmt(cl.today), c.green);
+  row('Last 30 days', fmt(cl.month), c.green);
+
+  console.log(`\n  ${col('OTHER', c.bold+c.cyan)}`);
+  row('Domains', `${fmt(d.verified)} verified / ${fmt(d.total)} total`);
+  row('Images',  fmt(i.total));
+  console.log();
+}
+
+// top-links [N]
+async function cmdTopLinks([n = '10']) {
+  const limit = parseInt(n) || 10;
+  const r = await query(`
+    SELECT l."shortCode", l."customAlias", l.title, l."originalUrl", l."totalClicks",
+           u.username owner, l."createdAt"
+    FROM links l JOIN users u ON u.id=l."userId"
+    WHERE l."isActive"
+    ORDER BY l."totalClicks" DESC LIMIT $1`, [limit]);
+
+  hr(`Top ${limit} Links`);
+  r.rows.forEach((l, i) => {
+    const code  = l.customAlias || l.shortCode;
+    const title = (l.title || l.originalUrl).substring(0, 55);
+    console.log(`\n  ${col(`#${i+1}`, c.yellow+c.bold)}  ${col(code, c.cyan)}  ${col(fmt(l.totalClicks)+' clicks', c.green)}`);
+    console.log(`       ${col(title, c.dim)}`);
+    console.log(`       ${col('@'+l.owner, c.magenta)} · ${ago(l.createdAt)}`);
+  });
+  console.log();
+}
+
+// links <email>
+async function cmdLinks([email]) {
+  if (!email) { fail('Usage: ./db links <email>'); return; }
+  const r = await query(`
+    SELECT l."shortCode", l."customAlias", l.title, l."originalUrl",
+           l."totalClicks", l."isActive", l."expiresAt", l."createdAt"
+    FROM links l JOIN users u ON u.id=l."userId"
+    WHERE u.email=$1 ORDER BY l."createdAt" DESC LIMIT 100`, [email.toLowerCase()]);
+
+  hr(`Links for ${email}  (${r.rows.length})`);
+  r.rows.forEach(l => {
+    const code   = l.customAlias || l.shortCode;
+    const expired = l.expiresAt && new Date(l.expiresAt) < new Date();
+    const status = !l.isActive ? col('deleted', c.red) : expired ? col('expired', c.yellow) : col('active', c.green);
+    console.log(`  ${col(code.padEnd(16), c.cyan)} ${String(fmt(l.totalClicks)).padStart(8)} clicks  ${status.padEnd(18)} ${(l.title || l.originalUrl).substring(0,40)}`);
+  });
+}
+
+// delete-link <code>
+async function cmdDeleteLink([code]) {
+  if (!code) { fail('Usage: ./db delete-link <shortCode>'); return; }
+  const r = await query('UPDATE links SET "isActive"=false WHERE "shortCode"=$1 OR "customAlias"=$1 RETURNING title,"shortCode"', [code]);
+  if (!r.rowCount) { fail('Link not found'); return; }
+  ok(`Deleted: ${col(r.rows[0].title || r.rows[0].shortCode, c.cyan)}`);
+}
+
+// cleanup
+async function cmdCleanup() {
+  hr('Running cleanup...');
+  const [expLinks, oldPwReset, expBans] = await Promise.all([
+    query("UPDATE links SET \"isActive\"=false WHERE \"expiresAt\"<now() AND \"isActive\"=true"),
+    query("DELETE FROM password_resets WHERE \"expiresAt\"<now() OR \"usedAt\" IS NOT NULL"),
+    query("UPDATE bans SET \"isActive\"=false WHERE \"expiresAt\"<now() AND \"isActive\"=true"),
+  ]);
+  hint(`Expired links deactivated:    ${col(String(expLinks.rowCount), c.yellow)}`);
+  hint(`Old password resets removed:  ${col(String(oldPwReset.rowCount), c.yellow)}`);
+  hint(`Expired bans deactivated:     ${col(String(expBans.rowCount), c.yellow)}`);
+  ok('Cleanup complete');
+}
+
+// migrate
+async function cmdMigrate() {
+  hint('Running Prisma migrations...');
+  const r = spawnSync(
+    path.join(BACKEND, 'node_modules', '.bin', 'prisma'),
+    ['migrate', 'deploy'],
+    { cwd: BACKEND, stdio: 'inherit', env: process.env }
+  );
+  if (r.status === 0) ok('Migrations applied');
+  else fail('Migration failed (see output above)');
+}
+
+// backup [file]
+async function cmdBackup([file]) {
+  const url = process.env.DATABASE_URL;
+  if (!url) { fail('DATABASE_URL not set'); return; }
+  const out = file || `backup-${new Date().toISOString().slice(0,19).replace(/[T:]/g,'-')}.sql`;
+  hint(`Dumping to ${col(out, c.cyan)}...`);
+  const r = spawnSync('pg_dump', [url, '-f', out, '--no-owner', '--no-privileges'], { stdio: 'inherit' });
+  if (r.status === 0) ok(`Backup saved: ${col(out, c.cyan)}`);
+  else {
+    fail('pg_dump failed.');
+    hint('macOS:   brew install postgresql');
+    hint('Ubuntu:  apt install postgresql-client');
+  }
+}
+
+// restore <file>
+async function cmdRestore([file]) {
+  if (!file)                { fail('Usage: ./db restore <file.sql>'); return; }
+  if (!fs.existsSync(file)) { fail(`File not found: ${file}`); return; }
+  const url = process.env.DATABASE_URL;
+  warn(`Restoring ${col(file, c.cyan)} — existing data may be overwritten. Ctrl+C to cancel.`);
+  await new Promise(r => setTimeout(r, 3000));
+  const res = spawnSync('psql', [url, '-f', file], { stdio: 'inherit' });
+  if (res.status === 0) ok('Restore complete');
+  else fail('Restore failed');
+}
+
+// shell
+async function cmdShell() {
+  const url = process.env.DATABASE_URL;
+  if (!url) { fail('DATABASE_URL not set'); return; }
+  hint('Opening psql  (\\q to exit)');
+  spawnSync('psql', [url], { stdio: 'inherit' });
+}
+
+// health
+async function cmdHealth() {
+  hr('Database Health');
+  try {
+    const r = await query(`
+      SELECT version() v, now() t,
+             pg_size_pretty(pg_database_size(current_database())) sz,
+             (SELECT count(*) FROM users)::int users,
+             (SELECT count(*) FROM links)::int links`);
+    const d = r.rows[0];
+    row('Status',     col('✓ Connected', c.green + c.bold));
+    row('Version',    d.v.split(' ').slice(0,2).join(' '));
+    row('Server Time', fdt(d.t));
+    row('DB Size',    d.sz, c.cyan);
+    row('Users',      fmt(d.users));
+    row('Links',      fmt(d.links));
+    ok('Database is healthy');
+  } catch (err) {
+    fail(`Connection failed: ${err.message}`);
+  }
+}
+
+// ── HELP ─────────────────────────────────────────────────────────────────────
+function cmdHelp() {
+  console.log(`
+${col(' ┌─────────────────────────────────────┐', c.cyan)}
+${col(' │  URL Shortener — DB Manager  v1.0   │', c.cyan + c.bold)}
+${col(' └─────────────────────────────────────┘', c.cyan)}
+
+${col('USAGE', c.bold + c.yellow)}  ./db <command> [arguments]
+
+${col('USER MANAGEMENT', c.bold + c.yellow)}
+  ${col('./db admin', c.cyan)} <email> [username] [password]
+    Create new admin user or promote existing user
+
+  ${col('./db demote', c.cyan)} <email>
+    Demote admin → regular user
+
+  ${col('./db users', c.cyan)} [--all]
+    List users (--all includes inactive/banned)
+
+  ${col('./db user', c.cyan)} <email>
+    Full user details (OAuth, stats, bans)
+
+  ${col('./db ban', c.cyan)} <email> [reason] [1h|1d|7d|30d|permanent]
+    Ban user  (default: permanent)
+
+  ${col('./db unban', c.cyan)} <email>
+    Remove all active bans
+
+  ${col('./db reset-pw', c.cyan)} <email> [newpassword]
+    Reset password, shows new password once
+
+${col('LINK MANAGEMENT', c.bold + c.yellow)}
+  ${col('./db links', c.cyan)} <email>         List all links for a user
+  ${col('./db delete-link', c.cyan)} <code>    Delete by shortCode or alias
+  ${col('./db top-links', c.cyan)} [N=10]      Top N most clicked links
+
+${col('DATABASE', c.bold + c.yellow)}
+  ${col('./db stats', c.cyan)}                 Usage overview (users, links, clicks)
+  ${col('./db health', c.cyan)}                Connection check + DB size
+  ${col('./db cleanup', c.cyan)}               Remove expired links/resets/bans
+  ${col('./db migrate', c.cyan)}               Run pending Prisma migrations
+  ${col('./db backup', c.cyan)} [file.sql]     pg_dump the database
+  ${col('./db restore', c.cyan)} <file.sql>    Restore from dump
+  ${col('./db shell', c.cyan)}                 Interactive psql session
+
+${col('EXAMPLES', c.bold + c.yellow)}
+  ${col('./db admin dominotick@gmail.com', c.dim)}
+  ${col('./db ban spammer@evil.com "Spam" 7d', c.dim)}
+  ${col('./db reset-pw user@example.com', c.dim)}
+  ${col('./db stats', c.dim)}
+  ${col('./db top-links 20', c.dim)}
+  ${col('./db backup', c.dim)}
+
+${col('NOTE', c.bold + c.yellow)}
+  Reads DATABASE_URL from .env automatically.
+  Requires:  cd backend && npm install  (for pg + bcrypt modules)
+`);
+}
+
+// ── MAIN ─────────────────────────────────────────────────────────────────────
+const CMDS = {
+  admin:       cmdAdmin,       demote:      cmdDemote,
+  users:       cmdUsers,       user:        cmdUser,
+  ban:         cmdBan,         unban:       cmdUnban,
+  'reset-pw':  cmdResetPw,
+  links:       cmdLinks,       'delete-link': cmdDeleteLink,
+  'top-links': cmdTopLinks,
+  stats:       cmdStats,       health:     cmdHealth,
+  cleanup:     cmdCleanup,     migrate:    cmdMigrate,
+  backup:      cmdBackup,      restore:    cmdRestore,
+  shell:       cmdShell,
+  help: cmdHelp, '--help': cmdHelp, '-h': cmdHelp,
+};
+
+(async () => {
+  const [,, cmd, ...args] = process.argv;
+  if (!cmd) { cmdHelp(); return; }
+
+  const handler = CMDS[cmd];
+  if (!handler) {
+    fail(`Unknown command: ${col(cmd, c.red)}`);
+    hint('Run  ./db help  for available commands');
+    process.exit(1);
+  }
+
+  try {
+    await handler(args);
+  } catch (err) {
+    fail(err.message);
+    if (process.env.DEBUG) console.error(err.stack);
+    process.exit(1);
+  }
+})();

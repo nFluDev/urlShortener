@@ -8,18 +8,17 @@ services:
     container_name: url-shortener
     restart: unless-stopped
     ports:
-      - "3005:80"
+      - "${PORT:-80}:${PORT:-80}"
     environment:
       NODE_ENV: production
-      PORT: 3005
-      HOST: 0.0.0.0
-      APP_URL: ${APP_URL:-https://r.nflu.dev}
+      PORT: ${PORT:-80}
+      APP_URL: ${APP_URL:-http://localhost}
       APP_NAME: ${APP_NAME:-urlShortener}
       JWT_SECRET: ${JWT_SECRET}
       COOKIE_SECRET: ${COOKIE_SECRET}
       JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-24h}
-      DATABASE_URL: ${DATABASE_URL}
-      REDIS_URL: redis://redis:6379
+      DATABASE_URL: ${DATABASE_URL:-postgresql://postgres:postgres@db:5432/urlshortener}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
       UPLOADS_DIR: /app/uploads
       MAX_FILE_SIZE_MB: ${MAX_FILE_SIZE_MB:-100}
       MAX_IMAGES_PER_USER: ${MAX_IMAGES_PER_USER:-7}
@@ -40,14 +39,32 @@ services:
     volumes:
       - uploads:/app/uploads
     depends_on:
+      db:
+        condition: service_healthy
       redis:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost/api/health"]
+      test: ["CMD", "curl", "-f", "http://localhost:${PORT:-80}/api/health"]
       interval: 30s
       timeout: 10s
       retries: 3
-      start_period: 60s
+      start_period: 90s
+
+  db:
+    image: postgres:16-alpine
+    container_name: url-shortener-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: urlshortener
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
   redis:
     image: redis:7-alpine
@@ -64,6 +81,8 @@ services:
 
 volumes:
   uploads:
+    driver: local
+  db_data:
     driver: local
   redis_data:
     driver: local

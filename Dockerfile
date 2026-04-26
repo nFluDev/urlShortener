@@ -30,7 +30,7 @@ RUN npm run build
 FROM node:20-alpine AS production
 
 # Install system dependencies
-RUN apk add --no-cache nginx supervisor tzdata curl
+RUN apk add --no-cache nginx supervisor tzdata curl gettext
 
 # Install pm2 globally
 RUN npm install -g pm2@latest && npm cache clean --force
@@ -52,7 +52,7 @@ COPY --from=frontend-build /app/frontend/public ./frontend/public
 
 # ── Config files ─────────────────────────────────
 COPY ecosystem.config.js .
-COPY nginx.conf /etc/nginx/nginx.conf
+COPY nginx.conf.template /etc/nginx/nginx.conf.template
 
 # ── Uploads dir ──────────────────────────────────
 RUN mkdir -p /app/uploads && chmod 777 /app/uploads
