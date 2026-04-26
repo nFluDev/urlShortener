@@ -5,6 +5,6 @@ import { HealthController } from './health.controller';
 
 @Module({
   providers: [RedirectService],
-  controllers: [RedirectController, HealthController],
+  controllers: [HealthController, RedirectController],
 })
 export class RedirectModule {}
