@@ -68,7 +68,7 @@ RUN chmod +x /usr/local/bin/entrypoint.sh
 
 EXPOSE 80
 VOLUME ["/app/uploads"]
-HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
-  CMD curl -f http://localhost/api/health || exit 1
+HEALTHCHECK --interval=30s --timeout=10s --start-period=90s --retries=3 \
+  CMD curl -f http://127.0.0.1:3005/api/health || exit 1
 
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
