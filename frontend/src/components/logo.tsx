@@ -16,7 +16,7 @@ export function Logo({ className }: { className?: string }) {
         {/* Bottom link pill */}
         <rect x="8.5" y="15" width="18" height="11" rx="5.5" stroke="url(#logoGrad)" strokeWidth="2.2" fill="none"/>
         {/* Overlap mask */}
-        <rect x="8.5" y="9.5" width="11" height="5.5" fill="#0a0e1a"/>
+        <rect x="8.5" y="9.5" width="11" height="5.5" fill="var(--bg-primary)"/>
       </svg>
 
       {/* Text */}

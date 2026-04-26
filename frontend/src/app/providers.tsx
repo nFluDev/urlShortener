@@ -2,6 +2,7 @@
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from 'sonner';
+import { ThemeProvider, useTheme } from 'next-themes';
 import { useEffect, useState } from 'react';
 import { useAuthStore } from '@/store/auth-store';
 import { authApi } from '@/lib/api';
@@ -16,7 +17,7 @@ const queryClient = new QueryClient({
 });
 
 function AuthInitializer({ children }: { children: React.ReactNode }) {
-  const { setUser, setLoading } = useAuthStore();
+  const { setUser } = useAuthStore();
 
   useEffect(() => {
     import('@/i18n').catch(() => {});
@@ -29,25 +30,42 @@ function AuthInitializer({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
-export function Providers({ children }: { children: React.ReactNode }) {
-  const [client] = useState(() => queryClient);
-
+function ThemedToaster() {
+  const { resolvedTheme } = useTheme();
+  const isLight = resolvedTheme === 'light';
   return (
-    <QueryClientProvider client={client}>
-      <AuthInitializer>
-        {children}
-        <Toaster
-          position="top-right"
-          theme="dark"
-          toastOptions={{
-            style: {
+    <Toaster
+      position="top-right"
+      theme={resolvedTheme as 'light' | 'dark'}
+      toastOptions={{
+        style: isLight
+          ? {
+              background: 'rgba(255,255,255,0.97)',
+              border: '1px solid rgba(0,0,0,0.08)',
+              color: '#111827',
+              boxShadow: '0 4px 20px rgba(0,0,0,0.1)',
+            }
+          : {
               background: 'rgba(15, 23, 42, 0.95)',
               border: '1px solid rgba(255,255,255,0.1)',
               color: '#f1f5f9',
             },
-          }}
-        />
-      </AuthInitializer>
-    </QueryClientProvider>
+      }}
+    />
+  );
+}
+
+export function Providers({ children }: { children: React.ReactNode }) {
+  const [client] = useState(() => queryClient);
+
+  return (
+    <ThemeProvider attribute="data-theme" defaultTheme="dark" enableSystem={false} disableTransitionOnChange={false}>
+      <QueryClientProvider client={client}>
+        <AuthInitializer>
+          {children}
+          <ThemedToaster />
+        </AuthInitializer>
+      </QueryClientProvider>
+    </ThemeProvider>
   );
 }

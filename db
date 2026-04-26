@@ -238,6 +238,60 @@ async function cmdUser([email]) {
   }
 }
 
+// delete-user <email>
+async function cmdDeleteUser([email]) {
+  if (!email) { fail('Usage: ./db delete-user <email>'); return; }
+
+  const client = await getClient();
+  try {
+    const r = await client.query(
+      'SELECT id, username, role FROM users WHERE email=$1',
+      [email.toLowerCase()]
+    );
+    if (!r.rows.length) { fail('User not found'); return; }
+    const u = r.rows[0];
+
+    if (u.role === 'ADMIN') {
+      fail('Cannot delete an admin user. Demote first:');
+      hint(`./db demote ${email}`);
+      return;
+    }
+
+    const stats = await client.query(`
+      SELECT count(DISTINCT l.id)::int links,
+             coalesce(sum(l."totalClicks"),0)::int clicks
+      FROM links l WHERE l."userId"=$1
+    `, [u.id]);
+    const s = stats.rows[0];
+
+    hr(`Deleting @${u.username}`);
+    row('Email',        u.email, c.cyan);
+    row('Links',        fmt(s.links), c.yellow);
+    row('Total Clicks', fmt(s.clicks), c.yellow);
+    warn('ALL data will be permanently destroyed (links, images, API keys, analytics).');
+    warn('Press Ctrl+C within 5 seconds to cancel...');
+    console.log();
+
+    await new Promise(resolve => setTimeout(resolve, 5000));
+
+    await client.query('BEGIN');
+    // Cascade from users covers links→clicks, images, api_keys, etc.
+    // Bans with issuedById must be cleared first (no cascade on that FK)
+    await client.query('DELETE FROM bans WHERE "userId"=$1 OR "issuedById"=$1', [u.id]);
+    await client.query('DELETE FROM users WHERE id=$1', [u.id]);
+    await client.query('COMMIT');
+
+    ok(`User @${col(u.username, c.cyan)} and all their data permanently deleted.`);
+    row('Links removed',  fmt(s.links),  c.dim);
+    row('Clicks removed', fmt(s.clicks), c.dim);
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw e;
+  } finally {
+    await client.end();
+  }
+}
+
 // ban <email> [reason] [1h|1d|7d|30d|permanent]
 async function cmdBan([email, reason, duration = 'permanent']) {
   if (!email) { fail('Usage: ./db ban <email> [reason] [1h|1d|7d|30d|permanent]'); return; }

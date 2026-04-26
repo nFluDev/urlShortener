@@ -88,6 +88,12 @@ export class AdminController {
     return { success: true, data: await this.analytics.getAdminAnalytics(days) };
   }
 
+  @Get('users/:id')
+  @ApiOperation({ summary: 'Get detailed stats for a user' })
+  async getUserStats(@Param('id') id: string) {
+    return { success: true, data: await this.admin.getUserStats(id) };
+  }
+
   @Post('users/:id/ban')
   @HttpCode(HttpStatus.OK)
   async banUser(

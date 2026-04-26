@@ -84,6 +84,7 @@ export const adminApi = {
   setLimits: (id: string, data: any) => api.patch(`/admin/users/${id}/limits`, data),
   promote: (id: string) => api.post(`/admin/users/${id}/promote`),
   demote: (id: string) => api.post(`/admin/users/${id}/demote`),
+  getUserStats: (id: string) => api.get(`/admin/users/${id}`),
   deleteLink: (id: string) => api.delete(`/admin/links/${id}`),
   deleteUser: (id: string) => api.delete(`/admin/users/${id}`),
 };

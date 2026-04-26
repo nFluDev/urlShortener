@@ -110,6 +110,47 @@ export class AdminService {
     return this.prisma.user.update({ where: { id: userId }, data: { role: 'USER' } });
   }
 
+  async getUserStats(userId: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        email: true,
+        username: true,
+        displayName: true,
+        role: true,
+        isActive: true,
+        isEmailVerified: true,
+        googleId: true,
+        githubId: true,
+        createdAt: true,
+        lastLoginAt: true,
+        _count: { select: { links: true, images: true, apiKeys: true } },
+        bannedUser: {
+          where: { isActive: true },
+          select: { reason: true, expiresAt: true, createdAt: true },
+        },
+      },
+    });
+    if (!user) throw new NotFoundException('User not found');
+
+    const [linkAgg, activeLinkCount] = await Promise.all([
+      this.prisma.link.aggregate({
+        where: { userId },
+        _sum: { totalClicks: true },
+        _count: true,
+      }),
+      this.prisma.link.count({ where: { userId, isActive: true } }),
+    ]);
+
+    return {
+      ...user,
+      totalLinks: linkAgg._count,
+      activeLinks: activeLinkCount,
+      totalClicks: linkAgg._sum.totalClicks ?? 0,
+    };
+  }
+
   async deleteUser(adminId: string, userId: string) {
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!user) throw new NotFoundException('User not found');
