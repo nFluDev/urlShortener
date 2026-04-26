@@ -1,5 +1,5 @@
 import { NestFactory, Reflector } from '@nestjs/core';
-import { ValidationPipe, Logger } from '@nestjs/common';
+import { ValidationPipe, Logger, RequestMethod } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { AppModule } from './app.module';
@@ -58,7 +58,7 @@ async function bootstrap() {
   });
 
   app.setGlobalPrefix('api', {
-    exclude: ['/:code(.+)'],
+    exclude: [{ path: ':code', method: RequestMethod.GET }],
   });
 
   if (config.get('nodeEnv') !== 'production') {
