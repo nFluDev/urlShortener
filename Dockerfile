@@ -6,6 +6,7 @@ RUN npm install --only=production && npm cache clean --force
 
 FROM node:20-alpine AS backend-build
 WORKDIR /app/backend
+RUN apk add --no-cache openssl
 COPY backend/package*.json ./
 RUN npm install && npm cache clean --force
 COPY backend/ .
@@ -30,7 +31,7 @@ RUN npm run build
 FROM node:20-alpine AS production
 
 # Install system dependencies
-RUN apk add --no-cache nginx supervisor tzdata curl gettext
+RUN apk add --no-cache nginx supervisor tzdata curl gettext openssl
 
 # Install pm2 globally
 RUN npm install -g pm2@latest && npm cache clean --force
