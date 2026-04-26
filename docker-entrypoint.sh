@@ -3,19 +3,6 @@ set -e
 
 echo "Starting URL Shortener..."
 
-# ── Setup Adminer basic auth ──────────────────────────────────────
-ADMINER_USER=${ADMINER_USER:-dbadmin}
-if [ -z "$ADMINER_PASS" ]; then
-  ADMINER_PASS=$(openssl rand -base64 12)
-  echo "============================================"
-  echo " Adminer auto-generated credentials:"
-  echo "   URL : /adminer"
-  echo "   User: $ADMINER_USER"
-  echo "   Pass: $ADMINER_PASS"
-  echo "============================================"
-fi
-printf '%s:%s\n' "$ADMINER_USER" "$(openssl passwd -apr1 "$ADMINER_PASS")" > /etc/nginx/.htpasswd
-
 # ── Generate nginx config from template ──────────────────────────
 PORT=${PORT:-80}
 export PORT

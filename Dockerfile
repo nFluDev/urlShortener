@@ -30,14 +30,8 @@ RUN npm run build
 # ─── Stage 3: Final production image ─────────────────────────────────────
 FROM node:20-alpine AS production
 
-# Install system dependencies + PHP for Adminer
-RUN apk add --no-cache nginx supervisor tzdata curl gettext openssl \
-    php83 php83-pdo php83-pdo_pgsql php83-session php83-ctype php83-json
-
-# Download Adminer (single PHP file, lightweight DB admin UI)
-RUN mkdir -p /var/www/adminer && \
-    curl -fsSL "https://github.com/vrana/adminer/releases/download/v4.8.1/adminer-4.8.1.php" \
-    -o /var/www/adminer/index.php
+# Install system dependencies
+RUN apk add --no-cache nginx supervisor tzdata curl gettext openssl
 
 # Install pm2 globally
 RUN npm install -g pm2@latest && npm cache clean --force
