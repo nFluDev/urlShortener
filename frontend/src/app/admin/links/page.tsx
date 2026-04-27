@@ -31,7 +31,7 @@ export default function AdminLinksPage() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['admin', 'links'] });
       setDeleteConfirm(null);
-      toast.success('Link deactivated');
+      toast.success('Link deleted');
     },
     onError: (err: any) => toast.error(err.message),
   });
@@ -214,13 +214,13 @@ export default function AdminLinksPage() {
         >
           <div className="w-full max-w-sm card">
             <h2 className="font-semibold mb-2" style={{ color: 'var(--text-primary)' }}>
-              Deactivate Link?
+              Delete Link?
             </h2>
             <p className="text-sm mb-4" style={{ color: 'var(--text-muted)' }}>
               <span className="font-mono px-1.5 py-0.5 rounded" style={{ background: 'var(--glass-bg)', color: '#818cf8' }}>
                 {deleteConfirm.code}
               </span>
-              {' '}will stop redirecting.
+              {' '}will be permanently deleted.
             </p>
             <div className="flex gap-3">
               <button onClick={() => setDeleteConfirm(null)} className="btn-secondary flex-1">
@@ -233,7 +233,7 @@ export default function AdminLinksPage() {
                 style={{ background: 'rgba(239,68,68,0.15)', color: '#f87171', border: '1px solid rgba(239,68,68,0.25)' }}
               >
                 {deleteMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
-                Deactivate
+                Delete
               </button>
             </div>
           </div>

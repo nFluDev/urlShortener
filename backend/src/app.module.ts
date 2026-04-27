@@ -4,7 +4,7 @@ import { ScheduleModule } from '@nestjs/schedule';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { ServeStaticModule } from '@nestjs/serve-static';
 import { APP_GUARD } from '@nestjs/core';
-import { join } from 'path';
+import { join, isAbsolute } from 'path';
 import configuration from './config/configuration';
 import { PrismaModule } from './prisma/prisma.module';
 import { RedisModule } from './redis/redis.module';
@@ -46,7 +46,7 @@ import { CleanupWorker } from './workers/cleanup.worker';
       inject: [ConfigService],
       useFactory: (config: ConfigService) => [
         {
-          rootPath: join(process.cwd(), config.get<string>('uploads.dir', './uploads')),
+          rootPath: (() => { const d = config.get<string>('uploads.dir', './uploads'); return isAbsolute(d) ? d : join(process.cwd(), d); })(),
           serveRoot: '/uploads',
           serveStaticOptions: { index: false },
         },

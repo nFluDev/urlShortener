@@ -91,7 +91,7 @@ export class AdminService {
     const link = await this.prisma.link.findUnique({ where: { id: linkId } });
     if (!link) throw new NotFoundException('Link not found');
 
-    await this.prisma.link.update({ where: { id: linkId }, data: { isActive: false } });
+    await this.prisma.link.delete({ where: { id: linkId } });
   }
 
   async setUserLimits(

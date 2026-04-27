@@ -222,10 +222,18 @@ export default function ProfilePage() {
             {images.map((img: any) => {
               const isActive = img.id === user?.avatarId;
               return (
-                <div key={img.id} className="relative group aspect-square rounded-xl overflow-hidden"
-                  style={{ border: isActive ? '2px solid #6366f1' : '1px solid rgba(255,255,255,0.08)' }}>
+                <div
+                  key={img.id}
+                  className="relative group aspect-square rounded-xl overflow-hidden"
+                  style={{
+                    border: isActive ? '2px solid #6366f1' : '1px solid var(--glass-border)',
+                    cursor: isActive ? 'default' : 'pointer',
+                  }}
+                  onClick={() => { if (!isActive) setAvatarMutation.mutate(img.id); }}
+                >
                   <img src={img.url} alt="uploaded" className="w-full h-full object-cover" />
 
+                  {/* Active badge */}
                   {isActive && (
                     <div className="absolute top-1.5 left-1.5 w-5 h-5 rounded-full flex items-center justify-center"
                       style={{ background: '#6366f1' }}>
@@ -233,27 +241,23 @@ export default function ProfilePage() {
                     </div>
                   )}
 
-                  {/* Hover overlay */}
-                  <div className="absolute inset-0 flex items-center justify-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity"
-                    style={{ background: 'rgba(0,0,0,0.6)' }}>
-                    {!isActive && (
-                      <button
-                        onClick={() => setAvatarMutation.mutate(img.id)}
-                        disabled={setAvatarMutation.isPending}
-                        className="px-2 py-1 rounded-lg text-xs font-medium transition-colors"
-                        style={{ background: 'rgba(99,102,241,0.9)', color: 'white' }}
-                      >
-                        Set active
-                      </button>
-                    )}
-                    <button
-                      onClick={() => deleteImageMutation.mutate(img.id)}
-                      disabled={deleteImageMutation.isPending}
-                      className="p-1.5 rounded-lg hover:bg-red-500/20 text-red-400 transition-colors"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
+                  {/* Hover: dark overlay + "Set as avatar" hint */}
+                  {!isActive && (
+                    <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity flex items-end justify-center pb-2"
+                      style={{ background: 'rgba(0,0,0,0.45)' }}>
+                      <span className="text-xs text-white font-medium">Set as avatar</span>
+                    </div>
+                  )}
+
+                  {/* Delete button — top-right on hover */}
+                  <button
+                    onClick={(e) => { e.stopPropagation(); deleteImageMutation.mutate(img.id); }}
+                    disabled={deleteImageMutation.isPending}
+                    className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                    style={{ background: 'rgba(239,68,68,0.85)' }}
+                  >
+                    <Trash2 className="w-3 h-3 text-white" />
+                  </button>
                 </div>
               );
             })}

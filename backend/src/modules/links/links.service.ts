@@ -154,7 +154,7 @@ export class LinksService {
     const link = await this.prisma.link.findFirst({ where: { id: linkId, userId } });
     if (!link) throw new NotFoundException('Link not found');
 
-    await this.prisma.link.update({ where: { id: linkId }, data: { isActive: false } });
+    await this.prisma.link.delete({ where: { id: linkId } });
     await this.redis.del(`link:${link.shortCode}`);
     if (link.customAlias) await this.redis.del(`link:${link.customAlias}`);
   }
