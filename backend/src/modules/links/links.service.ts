@@ -29,8 +29,13 @@ export class LinksService {
     private config: ConfigService,
   ) {}
 
-  async createLink(userId: string, dto: CreateLinkDto) {
+  async createLink(userId: string, dto: CreateLinkDto, isAdmin = false) {
     await this.checkRateLimit(userId);
+
+    // Custom alias allowed for admins (any domain) or any user with a custom domain
+    if (dto.customAlias && !isAdmin && !dto.domainId) {
+      dto = { ...dto, customAlias: undefined };
+    }
 
     if (dto.customAlias) {
       const existing = await this.prisma.link.findUnique({

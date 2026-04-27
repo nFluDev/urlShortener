@@ -21,7 +21,7 @@ http {
     keepalive_timeout 65;
 
     gzip on;
-    gzip_types text/plain text/css application/json application/javascript text/xml;
+    gzip_types text/plain text/css application/json application/javascript text/xml application/xml image/svg+xml;
     gzip_min_length 1000;
 
     upstream backend  { server 127.0.0.1:3005; keepalive 16; }
@@ -52,8 +52,9 @@ http {
         }
 
         # ── Uploaded files → static serve ──
+        # Use root (not alias) to avoid try_files path mismatch
         location /uploads {
-            alias /app/uploads;
+            root /app;
             expires 30d;
             add_header Cache-Control "public, immutable";
             try_files $uri =404;
@@ -73,7 +74,7 @@ http {
         }
 
         # ── Known frontend app routes ──
-        location ~ ^/(dashboard|links|login|register|forgot-password|reset-password|verify-email|settings|developer-settings|admin|domains|analytics|profile)(/.*)?$ {
+        location ~ ^/(dashboard|links|login|register|forgot-password|reset-password|verify-email|settings|developer-settings|admin|domains|analytics|profile|pw)(/.*)?$ {
             proxy_pass http://frontend;
             proxy_http_version 1.1;
             proxy_set_header Host $host;
@@ -82,10 +83,11 @@ http {
             proxy_set_header Connection '';
         }
 
-        # ── Public assets & favicon ──
-        location = /favicon.ico { proxy_pass http://frontend; }
-        location = /robots.txt  { proxy_pass http://frontend; }
-        location /icons/        { proxy_pass http://frontend; }
+        # ── Public assets & favicons ──
+        location = /favicon.ico  { proxy_pass http://frontend; }
+        location = /favicon.svg  { proxy_pass http://frontend; }
+        location = /robots.txt   { proxy_pass http://frontend; }
+        location /icons/         { proxy_pass http://frontend; }
 
         # ── Homepage ──
         location = / {

@@ -4,6 +4,7 @@ import {
   Post,
   Delete,
   Param,
+  Query,
   HttpCode,
   HttpStatus,
   UseInterceptors,
@@ -31,9 +32,14 @@ export class ImagesController {
       limits: { fileSize: 100 * 1024 * 1024 },
     }),
   )
-  async upload(@CurrentUser() user: any, @UploadedFile() file: Express.Multer.File) {
+  async upload(
+    @CurrentUser() user: any,
+    @UploadedFile() file: Express.Multer.File,
+    @Query('gallery') gallery?: string,
+  ) {
     if (!file) throw new BadRequestException('No file uploaded');
-    const image = await this.images.uploadImage(user.id, file);
+    const isGallery = gallery !== 'false';
+    const image = await this.images.uploadImage(user.id, file, isGallery);
     return {
       success: true,
       data: { ...image, url: this.images.getImageUrl(image) },

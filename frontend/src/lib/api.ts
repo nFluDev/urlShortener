@@ -53,8 +53,17 @@ export const imagesApi = {
     form.append('file', file);
     return api.post('/images/upload', form, { headers: { 'Content-Type': 'multipart/form-data' } });
   },
+  uploadPreview: (file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    return api.post('/images/upload?gallery=false', form, { headers: { 'Content-Type': 'multipart/form-data' } });
+  },
   list: () => api.get('/images'),
   delete: (id: string) => api.delete(`/images/${id}`),
+};
+
+export const configApi = {
+  public: () => api.get('/config'),
 };
 
 export const usersApi = {

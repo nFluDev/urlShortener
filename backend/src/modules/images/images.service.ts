@@ -30,7 +30,7 @@ export class ImagesService {
     }
   }
 
-  async uploadImage(userId: string, file: Express.Multer.File) {
+  async uploadImage(userId: string, file: Express.Multer.File, isGallery = true) {
     const maxPerUser = this.config.get<number>('uploads.maxImagesPerUser', 9);
 
     if (!ALLOWED_MIME.includes(file.mimetype)) {
@@ -45,18 +45,29 @@ export class ImagesService {
 
     if (existing) {
       if (!existing.isActive) {
-        const activeCount = await this.prisma.image.count({ where: { userId, isActive: true } });
-        if (activeCount >= maxPerUser) {
-          throw new ForbiddenException(`Maximum of ${maxPerUser} images reached. Delete one first.`);
+        if (isGallery) {
+          const activeCount = await this.prisma.image.count({
+            where: { userId, isActive: true, isGallery: true },
+          });
+          if (activeCount >= maxPerUser) {
+            throw new ForbiddenException(`Maximum of ${maxPerUser} images reached. Delete one first.`);
+          }
         }
-        await this.prisma.image.update({ where: { id: existing.id }, data: { isActive: true } });
+        await this.prisma.image.update({
+          where: { id: existing.id },
+          data: { isActive: true, isGallery },
+        });
       }
       return existing;
     }
 
-    const activeCount = await this.prisma.image.count({ where: { userId, isActive: true } });
-    if (activeCount >= maxPerUser) {
-      throw new ForbiddenException(`Maximum of ${maxPerUser} images allowed per user`);
+    if (isGallery) {
+      const activeCount = await this.prisma.image.count({
+        where: { userId, isActive: true, isGallery: true },
+      });
+      if (activeCount >= maxPerUser) {
+        throw new ForbiddenException(`Maximum of ${maxPerUser} images allowed per user`);
+      }
     }
 
     const userDir = join(this.uploadsDir, userId);
@@ -81,6 +92,7 @@ export class ImagesService {
         mimeType: 'image/webp',
         width: AVATAR_SIZE,
         height: AVATAR_SIZE,
+        isGallery,
       },
     });
 
@@ -89,7 +101,7 @@ export class ImagesService {
 
   async getUserImages(userId: string) {
     return this.prisma.image.findMany({
-      where: { userId, isActive: true },
+      where: { userId, isActive: true, isGallery: true },
       orderBy: { createdAt: 'desc' },
     });
   }
@@ -107,7 +119,6 @@ export class ImagesService {
   }
 
   getImageUrl(image: any): string {
-    const appUrl = this.config.get<string>('appUrl');
-    return `${appUrl}/uploads/${image.filename}`;
+    return `/uploads/${image.filename}`;
   }
 }

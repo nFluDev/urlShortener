@@ -143,7 +143,7 @@ function ImagePicker({ selected, onSelect }: { selected: string | null; onSelect
     if (!file) return;
     setUploading(true);
     try {
-      const res = await imagesApi.upload(file);
+      const res = await imagesApi.uploadPreview(file);
       refetch();
       const img = res.data.data;
       onSelect(img.id, `/uploads/${img.filename}`);
@@ -342,14 +342,22 @@ export function CreateLinkModal({ onClose, onCreated }: Props) {
   const [expiresAt, setExpiresAt] = useState<string | undefined>(undefined);
   const [previewImageId, setPreviewImageId] = useState<string | null>(null);
 
+  const isAdmin = typeof window !== 'undefined'
+    ? (() => { try { const s = JSON.parse(localStorage.getItem('auth-storage') || '{}'); return s?.state?.user?.role === 'ADMIN'; } catch { return false; } })()
+    : false;
+
   const { data: domains } = useQuery({
     queryKey: ['domains'],
     queryFn: () => domainsApi.list().then((r) => r.data.data),
   });
 
-  const { register, handleSubmit, formState: { errors } } = useForm<FormData>({
+  const { register, handleSubmit, watch, formState: { errors } } = useForm<FormData>({
     resolver: zodResolver(schema),
   });
+
+  const selectedDomainId = watch('domainId');
+  const selectedDomain = domains?.find((d: any) => d.id === selectedDomainId);
+  const showAliasField = isAdmin || !!selectedDomainId;
 
   const mutation = useMutation({
     mutationFn: (data: any) => linksApi.create(data),
@@ -415,11 +423,27 @@ export function CreateLinkModal({ onClose, onCreated }: Props) {
               <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }}
                 exit={{ height: 0, opacity: 0 }} className="space-y-4 overflow-hidden">
 
-                <div>
-                  <label className="block text-sm font-medium mb-1.5">Custom Alias</label>
-                  <input {...register('customAlias')} className="input-base" placeholder="my-custom-link" />
-                  {errors.customAlias && <p className="text-red-400 text-xs mt-1">{errors.customAlias.message}</p>}
-                </div>
+                {showAliasField && (
+                  <div>
+                    <label className="block text-sm font-medium mb-1.5 flex items-center gap-2">
+                      {selectedDomain ? 'Custom Path' : 'Custom Alias'}
+                      {isAdmin && !selectedDomain && (
+                        <span className="text-xs px-1.5 py-0.5 rounded" style={{ background: 'rgba(245,158,11,0.1)', color: '#f59e0b' }}>Admin</span>
+                      )}
+                    </label>
+                    {selectedDomain && (
+                      <p className="text-xs mb-1.5" style={{ color: 'var(--text-muted)' }}>
+                        {selectedDomain.domain}/<span style={{ color: 'var(--accent)' }}>your-path</span>
+                      </p>
+                    )}
+                    <input
+                      {...register('customAlias')}
+                      className="input-base"
+                      placeholder={selectedDomain ? 'my-custom-path' : 'my-custom-alias'}
+                    />
+                    {errors.customAlias && <p className="text-red-400 text-xs mt-1">{errors.customAlias.message}</p>}
+                  </div>
+                )}
 
                 <div>
                   <label className="block text-sm font-medium mb-1.5">Title <span className="text-slate-500 text-xs">(shown in embeds)</span></label>

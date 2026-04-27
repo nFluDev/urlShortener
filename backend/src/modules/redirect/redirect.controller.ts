@@ -67,20 +67,14 @@ export class RedirectController {
     const link = await this.redirect.resolveCode(code);
 
     if (link.passwordHash) {
+      const proto = req.headers['x-forwarded-proto'] || 'https';
+      const host = req.headers['host'] || '';
       if (!password) {
-        return res.status(401).json({
-          success: false,
-          passwordRequired: true,
-          message: 'This link is password protected',
-        });
+        return res.redirect(302, `${proto}://${host}/pw?code=${code}`);
       }
       const valid = await this.redirect.verifyPassword(link, password);
       if (!valid) {
-        return res.status(401).json({
-          success: false,
-          passwordRequired: true,
-          message: 'Incorrect password',
-        });
+        return res.redirect(302, `${proto}://${host}/pw?code=${code}&error=wrong`);
       }
     }
 

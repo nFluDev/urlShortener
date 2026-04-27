@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
+import { useEffect, useState } from 'react';
 import { Logo } from '@/components/logo';
 import {
   LayoutDashboard,
@@ -15,10 +16,11 @@ import {
   Settings,
   Sun,
   Moon,
+  Heart,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/store/auth-store';
-import { authApi } from '@/lib/api';
+import { authApi, configApi } from '@/lib/api';
 import { toast } from 'sonner';
 import { useTheme } from 'next-themes';
 
@@ -35,6 +37,14 @@ export function Sidebar() {
   const { user, logout, isAdmin } = useAuthStore();
   const router = useRouter();
   const { theme, setTheme } = useTheme();
+  const [donateUrl, setDonateUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    configApi.public().then((r) => {
+      const { patreonUrl, donationUrl } = r.data.data;
+      setDonateUrl(patreonUrl || donationUrl || null);
+    }).catch(() => {});
+  }, []);
 
   const handleLogout = async () => {
     await authApi.logout();
@@ -103,6 +113,19 @@ export function Sidebar() {
             <Shield className="w-4 h-4 flex-shrink-0" />
             <span>Admin</span>
           </Link>
+        )}
+
+        {donateUrl && (
+          <a
+            href={donateUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all mt-2"
+            style={{ color: '#ec4899', background: 'rgba(236,72,153,0.08)' }}
+          >
+            <Heart className="w-4 h-4 flex-shrink-0" />
+            <span>Support Us</span>
+          </a>
         )}
       </nav>
 

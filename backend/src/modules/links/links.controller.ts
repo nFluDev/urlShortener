@@ -27,7 +27,7 @@ export class LinksController {
   @Post()
   @ApiOperation({ summary: 'Create a short link (3/min rate limit)' })
   async create(@CurrentUser() user: any, @Body() dto: CreateLinkDto) {
-    return { success: true, data: await this.links.createLink(user.id, dto) };
+    return { success: true, data: await this.links.createLink(user.id, dto, user.role === 'ADMIN') };
   }
 
   @Get()

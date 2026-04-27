@@ -540,6 +540,9 @@ ${col('USER MANAGEMENT', c.bold + c.yellow)}
   ${col('./db unban', c.cyan)} <email>
     Remove all active bans
 
+  ${col('./db delete-user', c.cyan)} <email>
+    Permanently delete user and all their data (links, images, etc.)
+
   ${col('./db reset-pw', c.cyan)} <email> [newpassword]
     Reset password, shows new password once
 
@@ -576,7 +579,7 @@ const CMDS = {
   admin:       cmdAdmin,       demote:      cmdDemote,
   users:       cmdUsers,       user:        cmdUser,
   ban:         cmdBan,         unban:       cmdUnban,
-  'reset-pw':  cmdResetPw,
+  'reset-pw':  cmdResetPw,     'delete-user': cmdDeleteUser,
   links:       cmdLinks,       'delete-link': cmdDeleteLink,
   'top-links': cmdTopLinks,
   stats:       cmdStats,       health:     cmdHealth,

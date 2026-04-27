@@ -141,7 +141,7 @@ export default function LinksPage() {
                           className="p-1.5 rounded-lg hover:bg-white/10 transition-colors text-slate-400 hover:text-white">
                           <QrCode className="w-4 h-4" />
                         </button>
-                        <Link href={`/dashboard/analytics?linkId=${link.id}`} title="Analytics"
+                        <Link href={`/analytics?linkId=${link.id}`} title="Analytics"
                           className="p-1.5 rounded-lg hover:bg-white/10 transition-colors text-slate-400 hover:text-white">
                           <BarChart2 className="w-4 h-4" />
                         </Link>

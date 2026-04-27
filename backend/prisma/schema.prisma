@@ -135,7 +135,8 @@ model Image {
   mimeType String
   width    Int?
   height   Int?
-  isActive Boolean @default(true)
+  isActive  Boolean @default(true)
+  isGallery Boolean @default(true)
 
   createdAt DateTime @default(now())
 
