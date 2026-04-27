@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Logo } from '@/components/logo';
+import { ThemeToggle } from '@/components/theme-toggle';
 import {
   LayoutDashboard,
   Link2,
@@ -14,15 +15,12 @@ import {
   LogOut,
   ChevronRight,
   Settings,
-  Sun,
-  Moon,
   Heart,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/store/auth-store';
 import { authApi, configApi } from '@/lib/api';
 import { toast } from 'sonner';
-import { useTheme } from 'next-themes';
 
 const navItems = [
   { href: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
@@ -36,7 +34,6 @@ export function Sidebar() {
   const pathname = usePathname();
   const { user, logout, isAdmin } = useAuthStore();
   const router = useRouter();
-  const { theme, setTheme } = useTheme();
   const [donateUrl, setDonateUrl] = useState<string | null>(null);
 
   useEffect(() => {
@@ -167,14 +164,7 @@ export function Sidebar() {
             <Settings className="w-3.5 h-3.5 flex-shrink-0 opacity-40" />
           </Link>
 
-          <button
-            onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-            className="p-2 rounded-xl transition-colors flex-shrink-0 hover:bg-white/5"
-            style={{ color: 'var(--text-secondary)' }}
-            title={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-          >
-            {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-          </button>
+          <ThemeToggle className="flex-shrink-0" />
 
           <button
             onClick={handleLogout}

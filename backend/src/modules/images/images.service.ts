@@ -14,6 +14,8 @@ import * as sharp from 'sharp';
 
 const ALLOWED_MIME = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 const AVATAR_SIZE = 256;
+const PREVIEW_WIDTH = 1200;
+const PREVIEW_HEIGHT = 630;
 
 @Injectable()
 export class ImagesService {
@@ -31,7 +33,8 @@ export class ImagesService {
   }
 
   async uploadImage(userId: string, file: Express.Multer.File, isGallery = true) {
-    const maxPerUser = this.config.get<number>('uploads.maxImagesPerUser', 9);
+    const maxGallery = this.config.get<number>('uploads.maxImagesPerUser', 9);
+    const maxPreview = this.config.get<number>('uploads.maxPreviewImagesPerUser', 120);
 
     if (!ALLOWED_MIME.includes(file.mimetype)) {
       throw new BadRequestException('Invalid file type. Allowed: JPEG, PNG, WebP, GIF');
@@ -45,13 +48,12 @@ export class ImagesService {
 
     if (existing) {
       if (!existing.isActive) {
-        if (isGallery) {
-          const activeCount = await this.prisma.image.count({
-            where: { userId, isActive: true, isGallery: true },
-          });
-          if (activeCount >= maxPerUser) {
-            throw new ForbiddenException(`Maximum of ${maxPerUser} images reached. Delete one first.`);
-          }
+        const limit = isGallery ? maxGallery : maxPreview;
+        const activeCount = await this.prisma.image.count({
+          where: { userId, isActive: true, isGallery },
+        });
+        if (activeCount >= limit) {
+          throw new ForbiddenException(`Maximum of ${limit} ${isGallery ? 'profile' : 'preview'} images reached. Delete one first.`);
         }
         await this.prisma.image.update({
           where: { id: existing.id },
@@ -61,13 +63,12 @@ export class ImagesService {
       return existing;
     }
 
-    if (isGallery) {
-      const activeCount = await this.prisma.image.count({
-        where: { userId, isActive: true, isGallery: true },
-      });
-      if (activeCount >= maxPerUser) {
-        throw new ForbiddenException(`Maximum of ${maxPerUser} images allowed per user`);
-      }
+    const limit = isGallery ? maxGallery : maxPreview;
+    const activeCount = await this.prisma.image.count({
+      where: { userId, isActive: true, isGallery },
+    });
+    if (activeCount >= limit) {
+      throw new ForbiddenException(`Maximum of ${limit} ${isGallery ? 'profile' : 'preview'} images allowed per user`);
     }
 
     const userDir = join(this.uploadsDir, userId);
@@ -76,10 +77,13 @@ export class ImagesService {
     const filename = `${hash}.webp`;
     const filepath = join(userDir, filename);
 
-    await sharp(file.buffer)
-      .resize({ width: AVATAR_SIZE, height: AVATAR_SIZE, fit: 'cover', withoutEnlargement: true })
-      .webp({ quality: 85 })
-      .toFile(filepath);
+    const sharpPipeline = sharp(file.buffer);
+    if (isGallery) {
+      sharpPipeline.resize({ width: AVATAR_SIZE, height: AVATAR_SIZE, fit: 'cover', withoutEnlargement: true });
+    } else {
+      sharpPipeline.resize({ width: PREVIEW_WIDTH, height: PREVIEW_HEIGHT, fit: 'inside', withoutEnlargement: true });
+    }
+    await sharpPipeline.webp({ quality: 85 }).toFile(filepath);
 
     const { size: fileSize } = require('fs').statSync(filepath);
 
@@ -90,8 +94,8 @@ export class ImagesService {
         hash,
         size: fileSize,
         mimeType: 'image/webp',
-        width: AVATAR_SIZE,
-        height: AVATAR_SIZE,
+        width: isGallery ? AVATAR_SIZE : PREVIEW_WIDTH,
+        height: isGallery ? AVATAR_SIZE : PREVIEW_HEIGHT,
         isGallery,
       },
     });
