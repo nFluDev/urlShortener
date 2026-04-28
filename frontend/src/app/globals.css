@@ -144,7 +144,8 @@ body {
   }
 
   .btn-primary {
-    @apply px-5 py-2.5 rounded-xl text-sm font-medium text-white transition-all;
+    @apply px-5 py-2.5 rounded-xl text-sm font-medium transition-all;
+    color: #ffffff !important;
     background: linear-gradient(135deg, #6366f1, #4f46e5);
     box-shadow: 0 4px 15px rgba(99, 102, 241, 0.3);
   }

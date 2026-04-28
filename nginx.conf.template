@@ -51,13 +51,17 @@ http {
             proxy_set_header Connection '';
         }
 
-        # ── Uploaded files → static serve ──
-        # Use root (not alias) to avoid try_files path mismatch
+        # ── Uploaded files → let NestJS ServeStaticModule serve them ──
+        # Avoids having to know the exact UPLOADS_DIR path in nginx
         location /uploads {
-            root /app;
+            proxy_pass http://backend;
+            proxy_http_version 1.1;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header Connection '';
             expires 30d;
             add_header Cache-Control "public, immutable";
-            try_files $uri =404;
         }
 
         # ── Next.js static assets ──

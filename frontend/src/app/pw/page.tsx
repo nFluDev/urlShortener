@@ -15,6 +15,12 @@ function PasswordContent() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(hasError ? 'Incorrect password. Try again.' : '');
 
+  useEffect(() => {
+    if (code) {
+      window.history.replaceState(null, '', `/${code}`);
+    }
+  }, [code]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!password.trim() || !code) return;

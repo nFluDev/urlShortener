@@ -23,8 +23,7 @@ export default function HomePage() {
       {/* Navbar */}
       <nav className="flex items-center justify-between px-6 py-4 glass border-b border-white/5">
         <Logo />
-        <div className="flex items-center gap-3">
-
+        <div className="flex items-center gap-3 pr-12">
           {user ? (
             <Link href="/dashboard" className="btn-primary">
               Dashboard <ArrowRight className="inline w-4 h-4 ml-1" />
