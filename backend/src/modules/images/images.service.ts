@@ -47,6 +47,18 @@ export class ImagesService {
     });
 
     if (existing) {
+      const existingFilepath = join(this.uploadsDir, existing.filename);
+      if (!existsSync(existingFilepath)) {
+        const userDir = join(this.uploadsDir, userId);
+        if (!existsSync(userDir)) mkdirSync(userDir, { recursive: true });
+        const sharpPipeline = sharp(file.buffer);
+        if (existing.isGallery) {
+          sharpPipeline.resize({ width: AVATAR_SIZE, height: AVATAR_SIZE, fit: 'cover', withoutEnlargement: true });
+        } else {
+          sharpPipeline.resize({ width: PREVIEW_WIDTH, height: PREVIEW_HEIGHT, fit: 'inside', withoutEnlargement: true });
+        }
+        await sharpPipeline.webp({ quality: 85 }).toFile(existingFilepath);
+      }
       if (!existing.isActive) {
         const limit = isGallery ? maxGallery : maxPreview;
         const activeCount = await this.prisma.image.count({

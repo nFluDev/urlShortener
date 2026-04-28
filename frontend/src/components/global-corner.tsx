@@ -1,11 +1,13 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
+import { usePathname } from 'next/navigation';
 import { Heart } from 'lucide-react';
 import { ThemeToggle } from './theme-toggle';
 import { configApi } from '@/lib/api';
 
 export function GlobalCorner() {
+  const pathname = usePathname();
   const { data: donateUrl = null } = useQuery({
     queryKey: ['public-config'],
     queryFn: () =>
@@ -37,7 +39,7 @@ export function GlobalCorner() {
           <span className="hidden sm:inline">Support</span>
         </a>
       )}
-      <ThemeToggle />
+      {pathname !== '/' && <ThemeToggle />}
     </div>
   );
 }
