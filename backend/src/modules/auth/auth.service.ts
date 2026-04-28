@@ -5,11 +5,14 @@ import {
   NotFoundException,
   BadRequestException,
   Logger,
+  HttpException,
+  HttpStatus,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../prisma/prisma.service';
 import { MailService } from '../mail/mail.service';
+import { RedisService } from '../../redis/redis.service';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
 import * as bcrypt from 'bcrypt';
@@ -31,7 +34,35 @@ export class AuthService {
     private jwt: JwtService,
     private config: ConfigService,
     private mail: MailService,
+    private redis: RedisService,
   ) {}
+
+  private async checkBruteForce(key: string): Promise<void> {
+    const ttl = await this.redis.ttl(`lock:${key}`);
+    if (ttl > 0) {
+      throw new HttpException(
+        `Too many failed attempts. Try again in ${Math.ceil(ttl / 60)} minute(s).`,
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+  }
+
+  private async recordFailure(key: string): Promise<void> {
+    const countKey = `fail:${key}`;
+    const lockKey = `lock:${key}`;
+    const count = await this.redis.incr(countKey);
+    if (count === 1) await this.redis.expire(countKey, 3600);
+    if (count >= 5) {
+      const extra = count - 5;
+      const secs = Math.min(180 * Math.pow(2, extra), 86400);
+      await this.redis.set(lockKey, '1', Math.floor(secs));
+    }
+  }
+
+  private async clearBruteForce(key: string): Promise<void> {
+    await this.redis.del(`fail:${key}`);
+    await this.redis.del(`lock:${key}`);
+  }
 
   async register(dto: RegisterDto) {
     const username = dto.username.toLowerCase();
@@ -78,7 +109,10 @@ export class AuthService {
     await this.mail.sendEmailVerification(email, name, code);
   }
 
-  async verifyEmail(email: string, code: string) {
+  async verifyEmail(email: string, code: string, ip?: string) {
+    const rlKey = `verifyemail:${ip || email}`;
+    if (ip) await this.checkBruteForce(rlKey);
+
     const user = await this.prisma.user.findUnique({
       where: { email: email.toLowerCase() },
     });
@@ -100,7 +134,11 @@ export class AuthService {
       },
     });
 
-    if (!verification) throw new BadRequestException('Invalid or expired code');
+    if (!verification) {
+      if (ip) await this.recordFailure(rlKey);
+      throw new BadRequestException('Invalid or expired code');
+    }
+    if (ip) await this.clearBruteForce(rlKey);
 
     await this.prisma.$transaction([
       this.prisma.emailVerification.update({
@@ -125,7 +163,10 @@ export class AuthService {
     await this.createAndSendVerification(user.id, user.email, user.displayName || user.username);
   }
 
-  async login(dto: LoginDto) {
+  async login(dto: LoginDto, ip?: string) {
+    const rlKey = `login:${ip || 'unknown'}`;
+    if (ip) await this.checkBruteForce(rlKey);
+
     const isEmail = dto.identifier.includes('@');
     const user = await this.prisma.user.findFirst({
       where: isEmail
@@ -137,11 +178,15 @@ export class AuthService {
     });
 
     if (!user || !user.passwordHash) {
+      if (ip) await this.recordFailure(rlKey);
       throw new UnauthorizedException('Invalid credentials');
     }
 
     const valid = await bcrypt.compare(dto.password, user.passwordHash);
-    if (!valid) throw new UnauthorizedException('Invalid credentials');
+    if (!valid) {
+      if (ip) await this.recordFailure(rlKey);
+      throw new UnauthorizedException('Invalid credentials');
+    }
 
     if (!user.isActive) throw new UnauthorizedException('Account is disabled');
 
@@ -158,6 +203,7 @@ export class AuthService {
       );
     }
 
+    if (ip) await this.clearBruteForce(rlKey);
     await this.prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
 
     const token = this.signToken(user.id, user.email, user.role);

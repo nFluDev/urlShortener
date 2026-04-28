@@ -106,6 +106,13 @@ export class RedirectController {
     @Body() dto: VerifyPasswordDto,
     @Req() req: Request,
   ) {
+    const ip =
+      (req.headers['cf-connecting-ip'] as string) ||
+      (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ||
+      req.ip;
+
+    await this.redirect.checkPasswordRateLimit(ip, code);
+
     const link = await this.redirect.resolveCode(code);
 
     if (!link.passwordHash) {
@@ -113,12 +120,12 @@ export class RedirectController {
     }
 
     const valid = await this.redirect.verifyPassword(link, dto.password);
-    if (!valid) throw new UnauthorizedException('Incorrect password');
+    if (!valid) {
+      await this.redirect.recordPasswordFailure(ip, code);
+      throw new UnauthorizedException('Incorrect password');
+    }
 
-    const ip =
-      (req.headers['cf-connecting-ip'] as string) ||
-      (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ||
-      req.ip;
+    await this.redirect.clearPasswordRateLimit(ip, code);
 
     setImmediate(() =>
       this.redirect.recordClick(

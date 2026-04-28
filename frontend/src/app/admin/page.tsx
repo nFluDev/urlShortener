@@ -1,12 +1,88 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
-import { adminApi } from '@/lib/api';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { adminApi, usersApi, configApi } from '@/lib/api';
 import { formatNumber } from '@/lib/utils';
-import { Users, Link2, MousePointer, TrendingUp } from 'lucide-react';
+import { Users, Link2, MousePointer, TrendingUp, Heart, Save, Loader2 } from 'lucide-react';
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
 import Link from 'next/link';
 import { ArrowUpRight } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { toast } from 'sonner';
+
+function DonateSettings() {
+  const qc = useQueryClient();
+  const [patreonUrl, setPatreonUrl] = useState('');
+  const [donationUrl, setDonationUrl] = useState('');
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    configApi.public().then((r) => {
+      setPatreonUrl(r.data.data.patreonUrl || '');
+      setDonationUrl(r.data.data.donationUrl || '');
+      setLoaded(true);
+    }).catch(() => setLoaded(true));
+  }, []);
+
+  const saveMutation = useMutation({
+    mutationFn: () => usersApi.updateProfile({ patreonUrl: patreonUrl || null, donationUrl: donationUrl || null }),
+    onSuccess: () => {
+      toast.success('Donate settings saved');
+      qc.invalidateQueries({ queryKey: ['config-public'] });
+    },
+    onError: (err: any) => toast.error(err?.response?.data?.message || 'Failed to save'),
+  });
+
+  return (
+    <div className="card space-y-4">
+      <div className="flex items-center gap-2 mb-1">
+        <Heart className="w-4 h-4" style={{ color: '#ec4899' }} />
+        <h2 className="font-semibold">Donate / Support Settings</h2>
+      </div>
+      <p className="text-xs text-slate-500">
+        If set, a "Support" button will appear globally for all visitors. Leave blank to hide.
+      </p>
+      {!loaded ? (
+        <div className="flex items-center gap-2 text-slate-500 text-sm">
+          <Loader2 className="w-4 h-4 animate-spin" /> Loading...
+        </div>
+      ) : (
+        <div className="space-y-3">
+          <div>
+            <label className="block text-xs font-medium mb-1" style={{ color: 'var(--text-secondary)' }}>
+              Patreon URL
+            </label>
+            <input
+              className="input-base"
+              placeholder="https://patreon.com/yourpage"
+              value={patreonUrl}
+              onChange={(e) => setPatreonUrl(e.target.value)}
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-medium mb-1" style={{ color: 'var(--text-secondary)' }}>
+              Donation URL (fallback if no Patreon)
+            </label>
+            <input
+              className="input-base"
+              placeholder="https://buymeacoffee.com/yourpage"
+              value={donationUrl}
+              onChange={(e) => setDonationUrl(e.target.value)}
+            />
+          </div>
+          <button
+            onClick={() => saveMutation.mutate()}
+            disabled={saveMutation.isPending}
+            className="btn-primary flex items-center gap-2"
+          >
+            {saveMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+            Save
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function AdminDashboardPage() {
   const { data: analytics } = useQuery({
@@ -36,7 +112,7 @@ export default function AdminDashboardPage() {
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {stats.map((s, i) => (
+        {stats.map((s) => (
           <div key={s.label} className="stat-card">
             <div className="flex items-center justify-between">
               <span className="text-sm text-slate-400">{s.label}</span>
@@ -67,6 +143,8 @@ export default function AdminDashboardPage() {
           </AreaChart>
         </ResponsiveContainer>
       </div>
+
+      <DonateSettings />
     </div>
   );
 }

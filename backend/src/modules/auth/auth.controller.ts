@@ -43,8 +43,12 @@ export class AuthController {
   @Post('login')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Login with email/username and password' })
-  async login(@Body() dto: LoginDto, @Res({ passthrough: true }) res: Response) {
-    const result = await this.auth.login(dto);
+  async login(@Body() dto: LoginDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    const ip =
+      (req.headers['cf-connecting-ip'] as string) ||
+      (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ||
+      req.ip;
+    const result = await this.auth.login(dto, ip);
     this.setAuthCookie(res, result.token);
     return { success: true, data: result };
   }
@@ -66,8 +70,12 @@ export class AuthController {
   @Post('verify-email')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Verify email with code' })
-  async verifyEmail(@Body() body: { email: string; code: string }, @Res({ passthrough: true }) res: Response) {
-    const result = await this.auth.verifyEmail(body.email, body.code);
+  async verifyEmail(@Body() body: { email: string; code: string }, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    const ip =
+      (req.headers['cf-connecting-ip'] as string) ||
+      (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ||
+      req.ip;
+    const result = await this.auth.verifyEmail(body.email, body.code, ip);
     this.setAuthCookie(res, result.token);
     return { success: true, data: result };
   }

@@ -2,9 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
 import { Logo } from '@/components/logo';
-import { ThemeToggle } from '@/components/theme-toggle';
 import {
   LayoutDashboard,
   Link2,
@@ -15,11 +13,10 @@ import {
   LogOut,
   ChevronRight,
   Settings,
-  Heart,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/store/auth-store';
-import { authApi, configApi } from '@/lib/api';
+import { authApi } from '@/lib/api';
 import { toast } from 'sonner';
 
 const navItems = [
@@ -34,14 +31,6 @@ export function Sidebar() {
   const pathname = usePathname();
   const { user, logout, isAdmin } = useAuthStore();
   const router = useRouter();
-  const [donateUrl, setDonateUrl] = useState<string | null>(null);
-
-  useEffect(() => {
-    configApi.public().then((r) => {
-      const { patreonUrl, donationUrl } = r.data.data;
-      setDonateUrl(patreonUrl || donationUrl || null);
-    }).catch(() => {});
-  }, []);
 
   const handleLogout = async () => {
     await authApi.logout();
@@ -111,22 +100,9 @@ export function Sidebar() {
             <span>Admin</span>
           </Link>
         )}
-
-        {donateUrl && (
-          <a
-            href={donateUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all mt-2"
-            style={{ color: '#ec4899', background: 'rgba(236,72,153,0.08)' }}
-          >
-            <Heart className="w-4 h-4 flex-shrink-0" />
-            <span>Support Us</span>
-          </a>
-        )}
       </nav>
 
-      {/* User + Theme toggle */}
+      {/* User */}
       <div className="p-3" style={{ borderTop: '1px solid var(--divider)' }}>
         <div className="flex items-center gap-2">
           <Link
@@ -163,8 +139,6 @@ export function Sidebar() {
             </div>
             <Settings className="w-3.5 h-3.5 flex-shrink-0 opacity-40" />
           </Link>
-
-          <ThemeToggle className="flex-shrink-0" />
 
           <button
             onClick={handleLogout}

@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, GoneException, Logger } from '@nestjs/common';
+import { Injectable, NotFoundException, GoneException, Logger, HttpException, HttpStatus } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { RedisService } from '../../redis/redis.service';
 import * as geoip from 'geoip-lite';
@@ -50,6 +50,34 @@ export class RedirectService {
   async verifyPassword(link: any, password: string): Promise<boolean> {
     if (!link.passwordHash) return true;
     return bcrypt.compare(password, link.passwordHash);
+  }
+
+  async checkPasswordRateLimit(ip: string, code: string): Promise<void> {
+    const lockKey = `pwlock:${ip}:${code}`;
+    const ttl = await this.redis.ttl(lockKey);
+    if (ttl > 0) {
+      throw new HttpException(
+        `Too many failed attempts. Try again in ${Math.ceil(ttl / 60)} minute(s).`,
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+  }
+
+  async recordPasswordFailure(ip: string, code: string): Promise<void> {
+    const countKey = `pwfail:${ip}:${code}`;
+    const lockKey = `pwlock:${ip}:${code}`;
+    const count = await this.redis.incr(countKey);
+    if (count === 1) await this.redis.expire(countKey, 3600);
+    if (count >= 5) {
+      const extra = count - 5;
+      const secs = Math.min(180 * Math.pow(2, extra), 86400);
+      await this.redis.set(lockKey, '1', Math.floor(secs));
+    }
+  }
+
+  async clearPasswordRateLimit(ip: string, code: string): Promise<void> {
+    await this.redis.del(`pwfail:${ip}:${code}`);
+    await this.redis.del(`pwlock:${ip}:${code}`);
   }
 
   async recordClick(

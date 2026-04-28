@@ -6,6 +6,7 @@ import { ThemeProvider, useTheme } from 'next-themes';
 import { useEffect, useState } from 'react';
 import { useAuthStore } from '@/store/auth-store';
 import { authApi } from '@/lib/api';
+import { GlobalCorner } from '@/components/global-corner';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -63,6 +64,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
       <QueryClientProvider client={client}>
         <AuthInitializer>
           {children}
+          <GlobalCorner />
           <ThemedToaster />
         </AuthInitializer>
       </QueryClientProvider>
