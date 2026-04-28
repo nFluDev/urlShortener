@@ -1,4 +1,5 @@
-import { IsString, IsOptional, MaxLength, IsUrl } from 'class-validator';
+import { IsString, IsOptional, MaxLength, IsUrl, ValidateIf } from 'class-validator';
+import { Transform } from 'class-transformer';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 
 export class UpdateProfileDto {
@@ -15,14 +16,16 @@ export class UpdateProfileDto {
   bio?: string;
 
   @ApiPropertyOptional()
-  @IsOptional()
+  @Transform(({ value }) => (value === '' || value === null) ? null : value)
+  @ValidateIf((o) => o.patreonUrl !== null && o.patreonUrl !== undefined)
   @IsUrl({}, { message: 'Invalid Patreon URL' })
-  patreonUrl?: string;
+  patreonUrl?: string | null;
 
   @ApiPropertyOptional()
-  @IsOptional()
+  @Transform(({ value }) => (value === '' || value === null) ? null : value)
+  @ValidateIf((o) => o.donationUrl !== null && o.donationUrl !== undefined)
   @IsUrl({}, { message: 'Invalid donation URL' })
-  donationUrl?: string;
+  donationUrl?: string | null;
 
   @ApiPropertyOptional({ nullable: true })
   @IsOptional()

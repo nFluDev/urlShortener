@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { adminApi, usersApi, configApi } from '@/lib/api';
+import { adminApi, usersApi } from '@/lib/api';
 import { formatNumber } from '@/lib/utils';
 import { Users, Link2, MousePointer, TrendingUp, Heart, Save, Loader2 } from 'lucide-react';
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
@@ -17,7 +17,8 @@ function DonateSettings() {
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
-    configApi.public().then((r) => {
+    // Load from current admin's own profile, not from public config
+    usersApi.me().then((r) => {
       setPatreonUrl(r.data.data.patreonUrl || '');
       setDonationUrl(r.data.data.donationUrl || '');
       setLoaded(true);
@@ -25,12 +26,15 @@ function DonateSettings() {
   }, []);
 
   const saveMutation = useMutation({
-    mutationFn: () => usersApi.updateProfile({ patreonUrl: patreonUrl || null, donationUrl: donationUrl || null }),
+    mutationFn: () => usersApi.updateProfile({
+      patreonUrl: patreonUrl.trim() || null,
+      donationUrl: donationUrl.trim() || null,
+    }),
     onSuccess: () => {
       toast.success('Donate settings saved');
-      qc.invalidateQueries({ queryKey: ['config-public'] });
+      qc.invalidateQueries({ queryKey: ['public-config'] });
     },
-    onError: (err: any) => toast.error(err?.response?.data?.message || 'Failed to save'),
+    onError: (err: any) => toast.error(err?.response?.data?.message || err?.message || 'Failed to save'),
   });
 
   return (

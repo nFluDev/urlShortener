@@ -36,7 +36,7 @@ function ThemedToaster() {
   const isLight = resolvedTheme === 'light';
   return (
     <Toaster
-      position="top-right"
+      position="bottom-right"
       theme={resolvedTheme as 'light' | 'dark'}
       toastOptions={{
         style: isLight

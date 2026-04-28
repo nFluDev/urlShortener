@@ -1,19 +1,21 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Heart } from 'lucide-react';
 import { ThemeToggle } from './theme-toggle';
 import { configApi } from '@/lib/api';
 
 export function GlobalCorner() {
-  const [donateUrl, setDonateUrl] = useState<string | null>(null);
-
-  useEffect(() => {
-    configApi.public().then((r) => {
-      const { patreonUrl, donationUrl } = r.data.data;
-      setDonateUrl(patreonUrl || donationUrl || null);
-    }).catch(() => {});
-  }, []);
+  const { data: donateUrl = null } = useQuery({
+    queryKey: ['public-config'],
+    queryFn: () =>
+      configApi.public().then((r) => {
+        const { patreonUrl, donationUrl } = r.data.data;
+        return (patreonUrl || donationUrl) ?? null;
+      }),
+    staleTime: 60_000,
+    retry: false,
+  });
 
   return (
     <div className="fixed top-4 right-4 z-[200] flex items-center gap-2">

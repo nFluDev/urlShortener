@@ -59,6 +59,7 @@ RUN chmod +x ./db
 
 # ── Uploads dir ──────────────────────────────────
 RUN mkdir -p /app/uploads && chmod 777 /app/uploads
+ENV UPLOADS_DIR=/app/uploads
 
 # ── Supervisor config ─────────────────────────────
 RUN mkdir -p /etc/supervisor/conf.d
