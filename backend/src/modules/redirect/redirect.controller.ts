@@ -32,8 +32,10 @@ function buildOgPage(link: any, shortUrl: string): string {
   const baseUrl = shortUrl.replace(/\/[^/]+$/, '');
   const img = link.previewImageUrl ? `${baseUrl}${link.previewImageUrl}` : '';
   const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
-  // isProtected: don't reveal the destination URL for password-protected links
-  const destination = link.passwordHash ? shortUrl : link.originalUrl;
+  // For password-protected links bots see OG tags but destination stays hidden.
+  // Use JS redirect (not meta-refresh) — bots don't run JS, so they read OG tags.
+  // meta-refresh causes Discord/Telegram to follow the redirect and lose the preview.
+  const destination = link.passwordHash ? null : link.originalUrl;
   return `<!DOCTYPE html><html><head><meta charset="UTF-8">
 <title>${esc(title)}</title>
 <meta property="og:type" content="website"/>
@@ -48,8 +50,10 @@ ${img ? `<meta property="og:image" content="${esc(img)}"/>
 <meta name="twitter:title" content="${esc(title)}"/>
 ${desc ? `<meta name="twitter:description" content="${esc(desc)}"/>` : ''}
 ${img ? `<meta name="twitter:image" content="${esc(img)}"/>` : ''}
-${!link.passwordHash ? `<meta http-equiv="refresh" content="0;url=${esc(destination)}"/>` : ''}
-</head><body><a href="${esc(destination)}">${esc(title)}</a></body></html>`;
+</head><body>
+<a href="${esc(destination || shortUrl)}">${esc(title)}</a>
+${destination ? `<script>window.location.replace(${JSON.stringify(destination)})</script>` : ''}
+</body></html>`;
 }
 
 class VerifyPasswordDto {
