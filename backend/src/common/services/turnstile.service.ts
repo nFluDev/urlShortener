@@ -1,5 +1,6 @@
 import { Injectable, Logger, BadRequestException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import * as https from 'https';
 
 @Injectable()
 export class TurnstileService {
@@ -11,31 +12,48 @@ export class TurnstileService {
   }
 
   async verify(token: string, ip?: string): Promise<void> {
-    if (!this.secret) return; // CAPTCHA not configured, skip
+    if (!this.secret) return;
     if (!token || token === 'bypass') {
-      if (!this.secret) return;
       throw new BadRequestException('CAPTCHA verification required');
     }
 
     try {
-      const body = new URLSearchParams({ secret: this.secret, response: token });
-      if (ip) body.set('remoteip', ip);
+      const params = new URLSearchParams({ secret: this.secret, response: token });
+      if (ip) params.set('remoteip', ip);
+      const body = params.toString();
 
-      const res = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: body.toString(),
+      const data = await new Promise<any>((resolve, reject) => {
+        const req = https.request(
+          {
+            hostname: 'challenges.cloudflare.com',
+            path: '/turnstile/v0/siteverify',
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/x-www-form-urlencoded',
+              'Content-Length': Buffer.byteLength(body),
+            },
+          },
+          (res) => {
+            let raw = '';
+            res.on('data', (chunk) => (raw += chunk));
+            res.on('end', () => {
+              try { resolve(JSON.parse(raw)); }
+              catch { reject(new Error('Bad JSON from Turnstile')); }
+            });
+          },
+        );
+        req.on('error', reject);
+        req.write(body);
+        req.end();
       });
 
-      const data = await res.json();
       if (!data.success) {
-        this.logger.warn(`Turnstile failed: ${JSON.stringify(data['error-codes'])}`);
+        this.logger.warn(`Turnstile rejected: ${JSON.stringify(data['error-codes'])}`);
         throw new BadRequestException('CAPTCHA verification failed. Please try again.');
       }
     } catch (err) {
       if (err instanceof BadRequestException) throw err;
-      this.logger.error('Turnstile verify error', err);
-      // On network error, allow through (fail-open) to avoid blocking legit users
+      this.logger.error('Turnstile network error (fail-open)', err);
     }
   }
 }

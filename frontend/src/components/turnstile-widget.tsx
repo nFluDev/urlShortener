@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useCallback } from 'react';
+import { useEffect, useRef } from 'react';
 
 declare global {
   interface Window {
@@ -9,7 +9,6 @@ declare global {
       reset: (id: string) => void;
       remove: (id: string) => void;
     };
-    onloadTurnstileCallback: () => void;
   }
 }
 
@@ -24,49 +23,58 @@ const SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
 export function TurnstileWidget({ onToken, onError, resetKey }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const widgetId = useRef<string | null>(null);
-
-  const mount = useCallback(() => {
-    if (!ref.current || !window.turnstile) return;
-    if (!SITE_KEY) {
-      onToken('bypass');
-      return;
-    }
-    if (widgetId.current !== null) return;
-    widgetId.current = window.turnstile.render(ref.current, {
-      sitekey: SITE_KEY,
-      theme: 'auto',
-      callback: onToken,
-      'error-callback': onError ?? (() => {}),
-      'expired-callback': () => {
-        if (widgetId.current !== null) window.turnstile.reset(widgetId.current);
-      },
-    });
-  }, [onToken, onError]);
+  const mounted = useRef(false);
 
   useEffect(() => {
+    mounted.current = true;
+
     if (!SITE_KEY) {
       onToken('bypass');
       return;
     }
+
+    let intervalId: ReturnType<typeof setInterval>;
+
+    const tryRender = () => {
+      if (!mounted.current || !ref.current || widgetId.current !== null) return;
+      if (typeof window === 'undefined' || !window.turnstile) return;
+      clearInterval(intervalId);
+      widgetId.current = window.turnstile.render(ref.current, {
+        sitekey: SITE_KEY,
+        theme: 'auto',
+        callback: (token: string) => { if (mounted.current) onToken(token); },
+        'error-callback': () => { if (mounted.current) onError?.(); },
+        'expired-callback': () => {
+          if (widgetId.current !== null && window.turnstile) {
+            window.turnstile.reset(widgetId.current);
+          }
+        },
+      });
+    };
+
     if (typeof window !== 'undefined' && window.turnstile) {
-      mount();
+      tryRender();
     } else {
-      window.onloadTurnstileCallback = mount;
+      intervalId = setInterval(tryRender, 100);
     }
+
     return () => {
-      if (widgetId.current !== null) {
-        window.turnstile?.remove(widgetId.current);
+      mounted.current = false;
+      clearInterval(intervalId);
+      if (widgetId.current !== null && typeof window !== 'undefined' && window.turnstile) {
+        window.turnstile.remove(widgetId.current);
         widgetId.current = null;
       }
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    if (resetKey !== undefined && widgetId.current !== null && window.turnstile) {
+    if (resetKey === undefined || widgetId.current === null) return;
+    if (typeof window !== 'undefined' && window.turnstile) {
       window.turnstile.reset(widgetId.current);
     }
   }, [resetKey]);
 
   if (!SITE_KEY) return null;
-  return <div ref={ref} className="mt-1" />;
+  return <div ref={ref} />;
 }

@@ -16,7 +16,8 @@ export function GlobalCorner() {
         return (patreonUrl || donationUrl) ?? null;
       }),
     staleTime: 60_000,
-    retry: false,
+    retry: 2,
+    retryDelay: 3000,
   });
 
   return (

@@ -7,7 +7,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { motion } from 'framer-motion';
-import { Eye, EyeOff, Github, Loader2 } from 'lucide-react';
+import { Eye, EyeOff, Github, Loader2, ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
 import { authApi } from '@/lib/api';
 import { useAuthStore } from '@/store/auth-store';
@@ -52,7 +52,7 @@ export default function LoginPage() {
           toast.error('Please verify your email first.');
           router.push(`/verify-email?email=${encodeURIComponent(data.identifier)}`);
         } else {
-          toast.error('Email not verified. Please check your inbox and verify your email.', {
+          toast.error('Email not verified. Please check your inbox.', {
             action: { label: 'Resend', onClick: () => router.push('/verify-email') },
           });
         }
@@ -62,7 +62,7 @@ export default function LoginPage() {
     }
   };
 
-  const canSubmit = !isSubmitting && (!TURNSTILE_ENABLED || !!turnstileToken);
+  const captchaReady = !TURNSTILE_ENABLED || !!turnstileToken;
 
   return (
     <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="card">
@@ -107,12 +107,21 @@ export default function LoginPage() {
           {errors.password && <p className="text-red-400 text-xs mt-1">{errors.password.message}</p>}
         </div>
 
-        <TurnstileWidget onToken={handleToken} resetKey={turnstileReset} />
-
-        <button type="submit" disabled={!canSubmit} className="btn-primary w-full flex items-center justify-center gap-2 disabled:opacity-50">
-          {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
-          Sign In
+        <button
+          type="submit"
+          disabled={isSubmitting || !captchaReady}
+          className="btn-primary w-full flex items-center justify-center gap-2 disabled:opacity-60"
+        >
+          {isSubmitting ? (
+            <Loader2 className="w-4 h-4 animate-spin" />
+          ) : !captchaReady ? (
+            <ShieldCheck className="w-4 h-4 animate-pulse" />
+          ) : null}
+          {isSubmitting ? 'Signing in...' : !captchaReady ? 'Verifying...' : 'Sign In'}
         </button>
+
+        {/* Turnstile below submit — keeps inputs fully interactive */}
+        <TurnstileWidget onToken={handleToken} resetKey={turnstileReset} />
       </form>
 
       <div className="relative my-5">

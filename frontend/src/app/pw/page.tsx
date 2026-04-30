@@ -150,16 +150,23 @@ function PasswordContent() {
                 {error && <p className="text-red-400 text-xs mt-1.5">{error}</p>}
               </div>
 
-              <TurnstileWidget onToken={handleToken} resetKey={turnstileReset} />
-
               <button
                 type="submit"
                 disabled={!canSubmit}
                 className="btn-primary w-full flex items-center justify-center gap-2 disabled:opacity-50"
               >
-                {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Link2 className="w-4 h-4" />}
-                {loading ? 'Verifying...' : 'Access Link'}
+                {loading ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : hasTurnstile && !turnstileToken ? (
+                  <ShieldAlert className="w-4 h-4 animate-pulse" />
+                ) : (
+                  <Link2 className="w-4 h-4" />
+                )}
+                {loading ? 'Verifying...' : hasTurnstile && !turnstileToken ? 'Verifying...' : 'Access Link'}
               </button>
+
+              {/* Turnstile below submit — keeps inputs fully interactive */}
+              <TurnstileWidget onToken={handleToken} resetKey={turnstileReset} />
             </form>
           )}
         </div>
