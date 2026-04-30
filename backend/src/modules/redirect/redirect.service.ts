@@ -67,12 +67,13 @@ export class RedirectService {
     const countKey = `pwfail:${ip}:${code}`;
     const lockKey = `pwlock:${ip}:${code}`;
     const count = await this.redis.incr(countKey);
-    if (count === 1) await this.redis.expire(countKey, 3600);
-    if (count >= 5) {
-      const extra = count - 5;
-      const secs = Math.min(180 * Math.pow(2, extra), 86400);
-      await this.redis.set(lockKey, '1', Math.floor(secs));
-    }
+    if (count === 1) await this.redis.expire(countKey, 86400);
+    let secs = 0;
+    if (count >= 14) secs = 86400;
+    else if (count >= 10) secs = 7200;
+    else if (count >= 5)  secs = 900;
+    else if (count >= 3)  secs = 60;
+    if (secs > 0) await this.redis.set(lockKey, '1', secs);
   }
 
   async clearPasswordRateLimit(ip: string, code: string): Promise<void> {

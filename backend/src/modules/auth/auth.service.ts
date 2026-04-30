@@ -47,15 +47,22 @@ export class AuthService {
     }
   }
 
+  private getLockSecs(count: number): number {
+    if (count >= 14) return 86400;
+    if (count >= 10) return 7200;
+    if (count >= 5)  return 900;
+    if (count >= 3)  return 60;
+    return 0;
+  }
+
   private async recordFailure(key: string): Promise<void> {
     const countKey = `fail:${key}`;
     const lockKey = `lock:${key}`;
     const count = await this.redis.incr(countKey);
-    if (count === 1) await this.redis.expire(countKey, 3600);
-    if (count >= 5) {
-      const extra = count - 5;
-      const secs = Math.min(180 * Math.pow(2, extra), 86400);
-      await this.redis.set(lockKey, '1', Math.floor(secs));
+    if (count === 1) await this.redis.expire(countKey, 86400);
+    const lockSecs = this.getLockSecs(count);
+    if (lockSecs > 0) {
+      await this.redis.set(lockKey, '1', lockSecs);
     }
   }
 

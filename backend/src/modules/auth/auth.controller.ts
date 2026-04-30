@@ -20,6 +20,7 @@ import { ResetPasswordDto } from './dto/reset-password.dto';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Public } from '../../common/decorators/public.decorator';
+import { TurnstileService } from '../../common/services/turnstile.service';
 import { ConfigService } from '@nestjs/config';
 
 @ApiTags('auth')
@@ -28,6 +29,7 @@ export class AuthController {
   constructor(
     private auth: AuthService,
     private config: ConfigService,
+    private turnstile: TurnstileService,
   ) {}
 
   @Public()
@@ -48,6 +50,7 @@ export class AuthController {
       (req.headers['cf-connecting-ip'] as string) ||
       (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ||
       req.ip;
+    await this.turnstile.verify(dto.cfTurnstileToken || '', ip);
     const result = await this.auth.login(dto, ip);
     this.setAuthCookie(res, result.token);
     return { success: true, data: result };

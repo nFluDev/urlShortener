@@ -15,7 +15,8 @@ import { ApiTags, ApiOperation } from '@nestjs/swagger';
 import { Request, Response } from 'express';
 import { RedirectService } from './redirect.service';
 import { Public } from '../../common/decorators/public.decorator';
-import { IsString } from 'class-validator';
+import { TurnstileService } from '../../common/services/turnstile.service';
+import { IsString, IsOptional } from 'class-validator';
 
 const BOT_PATTERNS = ['bot', 'spider', 'crawler', 'facebookexternalhit', 'twitterbot', 'slackbot',
   'discordbot', 'whatsapp', 'telegram', 'linkedinbot', 'pinterest', 'embedly', 'quora', 'prerender'];
@@ -48,12 +49,19 @@ ${img ? `<meta name="twitter:image" content="${esc(img)}"/>` : ''}
 class VerifyPasswordDto {
   @IsString()
   password: string;
+
+  @IsOptional()
+  @IsString()
+  cfTurnstileToken?: string;
 }
 
 @ApiTags('redirect')
 @Controller()
 export class RedirectController {
-  constructor(private redirect: RedirectService) {}
+  constructor(
+    private redirect: RedirectService,
+    private turnstile: TurnstileService,
+  ) {}
 
   @Public()
   @Get(':code')
@@ -112,6 +120,7 @@ export class RedirectController {
       req.ip;
 
     await this.redirect.checkPasswordRateLimit(ip, code);
+    await this.turnstile.verify(dto.cfTurnstileToken || '', ip);
 
     const link = await this.redirect.resolveCode(code);
 

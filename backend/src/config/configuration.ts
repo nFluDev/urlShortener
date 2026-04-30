@@ -41,6 +41,10 @@ export default () => ({
     from: process.env.SMTP_FROM || 'nFluDev <no-reply@nflu.dev>',
   },
 
+  turnstile: {
+    secretKey: process.env.TURNSTILE_SECRET_KEY || '',
+  },
+
   oauth: {
     google: {
       clientId: process.env.GOOGLE_CLIENT_ID,

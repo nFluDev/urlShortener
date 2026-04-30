@@ -19,6 +19,7 @@ import { RedirectModule } from './modules/redirect/redirect.module';
 import { MailModule } from './modules/mail/mail.module';
 import { SiteConfigModule } from './modules/config/config.module';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
+import { TurnstileModule } from './common/services/turnstile.module';
 import { AnalyticsAggregationWorker } from './workers/analytics-aggregation.worker';
 import { CleanupWorker } from './workers/cleanup.worker';
 
@@ -54,6 +55,7 @@ import { CleanupWorker } from './workers/cleanup.worker';
     }),
     PrismaModule,
     RedisModule,
+    TurnstileModule,
     MailModule,
     AuthModule,
     UsersModule,

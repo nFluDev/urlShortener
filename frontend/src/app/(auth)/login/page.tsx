@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useCallback } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
@@ -11,6 +11,7 @@ import { Eye, EyeOff, Github, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { authApi } from '@/lib/api';
 import { useAuthStore } from '@/store/auth-store';
+import { TurnstileWidget } from '@/components/turnstile-widget';
 
 const schema = z.object({
   identifier: z.string().min(1, 'Required'),
@@ -19,22 +20,30 @@ const schema = z.object({
 
 type FormData = z.infer<typeof schema>;
 
+const TURNSTILE_ENABLED = !!process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
+
 export default function LoginPage() {
   const router = useRouter();
   const { setUser } = useAuthStore();
   const [showPassword, setShowPassword] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileReset, setTurnstileReset] = useState(0);
 
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<FormData>({
     resolver: zodResolver(schema),
   });
 
+  const handleToken = useCallback((t: string) => setTurnstileToken(t), []);
+
   const onSubmit = async (data: FormData) => {
     try {
-      const res = await authApi.login(data);
+      const res = await authApi.login({ ...data, cfTurnstileToken: turnstileToken || '' });
       setUser(res.data.data.user);
       toast.success('Welcome back!');
       router.push('/dashboard');
     } catch (err: any) {
+      setTurnstileReset((k) => k + 1);
+      setTurnstileToken(null);
       const msg = err.message || '';
       if (msg.includes('EMAIL_NOT_VERIFIED')) {
         const isEmail = data.identifier.includes('@');
@@ -52,6 +61,8 @@ export default function LoginPage() {
       toast.error(msg || 'Invalid credentials');
     }
   };
+
+  const canSubmit = !isSubmitting && (!TURNSTILE_ENABLED || !!turnstileToken);
 
   return (
     <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="card">
@@ -96,7 +107,9 @@ export default function LoginPage() {
           {errors.password && <p className="text-red-400 text-xs mt-1">{errors.password.message}</p>}
         </div>
 
-        <button type="submit" disabled={isSubmitting} className="btn-primary w-full flex items-center justify-center gap-2">
+        <TurnstileWidget onToken={handleToken} resetKey={turnstileReset} />
+
+        <button type="submit" disabled={!canSubmit} className="btn-primary w-full flex items-center justify-center gap-2 disabled:opacity-50">
           {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
           Sign In
         </button>
@@ -128,9 +141,7 @@ export default function LoginPage() {
 
       <p className="text-center text-sm text-slate-400 mt-6">
         Don't have an account?{' '}
-        <Link href="/register" className="text-indigo-400 hover:text-indigo-300 font-medium">
-          Sign up
-        </Link>
+        <Link href="/register" className="text-indigo-400 hover:text-indigo-300 font-medium">Sign up</Link>
       </p>
     </motion.div>
   );

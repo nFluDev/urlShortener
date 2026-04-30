@@ -25,8 +25,10 @@ async function bootstrap() {
         directives: {
           defaultSrc: ["'self'"],
           imgSrc: ["'self'", 'data:', 'https:'],
-          scriptSrc: ["'self'", "'unsafe-inline'"],
+          scriptSrc: ["'self'", "'unsafe-inline'", 'https://challenges.cloudflare.com'],
           styleSrc: ["'self'", "'unsafe-inline'"],
+          frameSrc: ["'self'", 'https://challenges.cloudflare.com'],
+          connectSrc: ["'self'", 'https://challenges.cloudflare.com'],
         },
       },
     }),
