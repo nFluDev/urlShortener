@@ -29,21 +29,27 @@ function isBot(ua: string): boolean {
 function buildOgPage(link: any, shortUrl: string): string {
   const title = link.title || 'Shared Link';
   const desc = link.description || '';
-  const img = link.previewImageUrl ? `${shortUrl.replace(/\/[^/]+$/, '')}${link.previewImageUrl}` : '';
+  const baseUrl = shortUrl.replace(/\/[^/]+$/, '');
+  const img = link.previewImageUrl ? `${baseUrl}${link.previewImageUrl}` : '';
   const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  // isProtected: don't reveal the destination URL for password-protected links
+  const destination = link.passwordHash ? shortUrl : link.originalUrl;
   return `<!DOCTYPE html><html><head><meta charset="UTF-8">
 <title>${esc(title)}</title>
 <meta property="og:type" content="website"/>
 <meta property="og:url" content="${esc(shortUrl)}"/>
 <meta property="og:title" content="${esc(title)}"/>
 ${desc ? `<meta property="og:description" content="${esc(desc)}"/>` : ''}
-${img ? `<meta property="og:image" content="${esc(img)}"/>` : ''}
+${img ? `<meta property="og:image" content="${esc(img)}"/>
+<meta property="og:image:type" content="image/webp"/>
+<meta property="og:image:width" content="1200"/>
+<meta property="og:image:height" content="630"/>` : ''}
 <meta name="twitter:card" content="${img ? 'summary_large_image' : 'summary'}"/>
 <meta name="twitter:title" content="${esc(title)}"/>
 ${desc ? `<meta name="twitter:description" content="${esc(desc)}"/>` : ''}
 ${img ? `<meta name="twitter:image" content="${esc(img)}"/>` : ''}
-<meta http-equiv="refresh" content="0;url=${esc(link.originalUrl)}"/>
-</head><body><a href="${esc(link.originalUrl)}">Redirecting...</a></body></html>`;
+${!link.passwordHash ? `<meta http-equiv="refresh" content="0;url=${esc(destination)}"/>` : ''}
+</head><body><a href="${esc(destination)}">${esc(title)}</a></body></html>`;
 }
 
 class VerifyPasswordDto {
@@ -74,9 +80,19 @@ export class RedirectController {
   ) {
     const link = await this.redirect.resolveCode(code);
 
+    const proto = String(req.headers['x-forwarded-proto'] || 'https');
+    const host = String(req.headers['host'] || '');
+    const userAgent = req.headers['user-agent'] || '';
+    const shortUrl = `${proto}://${host}/${code}`;
+
+    // Serve OG preview to crawlers BEFORE password check.
+    // This lets Discord/Telegram/WhatsApp show proper cards for protected links.
+    if ((link.title || link.description || link.previewImageUrl) && isBot(userAgent)) {
+      return res.status(200).type('html').send(buildOgPage(link, shortUrl));
+    }
+
+    // Password gate for real users
     if (link.passwordHash) {
-      const proto = req.headers['x-forwarded-proto'] || 'https';
-      const host = req.headers['host'] || '';
       if (!password) {
         return res.redirect(302, `${proto}://${host}/pw?code=${code}`);
       }
@@ -90,18 +106,9 @@ export class RedirectController {
       (req.headers['cf-connecting-ip'] as string) ||
       (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ||
       req.ip;
-
-    const userAgent = req.headers['user-agent'] || '';
     const referer = req.headers['referer'] || req.headers['referrer'] || '';
 
     setImmediate(() => this.redirect.recordClick(link.id, ip, userAgent, String(referer)));
-
-    if ((link.title || link.description || link.previewImageUrl) && isBot(userAgent)) {
-      const proto = req.headers['x-forwarded-proto'] || 'https';
-      const host = req.headers['host'] || '';
-      const shortUrl = `${proto}://${host}/${code}`;
-      return res.status(200).type('html').send(buildOgPage(link, shortUrl));
-    }
 
     return res.redirect(301, link.originalUrl);
   }

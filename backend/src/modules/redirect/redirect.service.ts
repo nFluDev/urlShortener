@@ -18,6 +18,7 @@ export class RedirectService {
 
   async resolveCode(code: string): Promise<any> {
     let link = await this.redis.getJson<any>(`link:${code}`);
+    let needsRecache = false;
 
     if (!link) {
       link = await this.prisma.link.findFirst({
@@ -27,17 +28,24 @@ export class RedirectService {
         },
         include: { domain: { select: { domain: true } } },
       });
-
-      if (link) {
-        if (link.previewImageId) {
-          const img = await this.prisma.image.findUnique({ where: { id: link.previewImageId } });
-          if (img) link.previewImageUrl = `/uploads/${img.filename}`;
-        }
-        await this.redis.setJson(`link:${code}`, link, LINK_CACHE_TTL);
-      }
+      if (link) needsRecache = true;
     }
 
     if (!link) throw new NotFoundException('Link not found');
+
+    // Populate previewImageUrl regardless of whether it came from cache or DB.
+    // links.service caches without this URL, so we must heal it here.
+    if (link.previewImageId && !link.previewImageUrl) {
+      const img = await this.prisma.image.findUnique({ where: { id: link.previewImageId } });
+      if (img) {
+        link.previewImageUrl = `/uploads/${img.filename}`;
+        needsRecache = true;
+      }
+    }
+
+    if (needsRecache) {
+      await this.redis.setJson(`link:${code}`, link, LINK_CACHE_TTL);
+    }
 
     if (link.expiresAt && new Date(link.expiresAt) < new Date()) {
       await this.redis.del(`link:${code}`);
