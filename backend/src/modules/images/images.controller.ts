@@ -55,6 +55,16 @@ export class ImagesController {
     };
   }
 
+  @Get('previews')
+  @ApiOperation({ summary: 'List link preview images (non-gallery, max 100)' })
+  async listPreviews(@CurrentUser() user: any) {
+    const images = await this.images.getUserPreviewImages(user.id);
+    return {
+      success: true,
+      data: images.map((img) => ({ ...img, url: this.images.getImageUrl(img) })),
+    };
+  }
+
   @Delete(':id')
   @HttpCode(HttpStatus.OK)
   async delete(@CurrentUser() user: any, @Param('id') id: string) {

@@ -59,6 +59,7 @@ export const imagesApi = {
     return api.post('/images/upload?gallery=false', form, { headers: { 'Content-Type': 'multipart/form-data' } });
   },
   list: () => api.get('/images'),
+  listPreviews: () => api.get('/images/previews'),
   delete: (id: string) => api.delete(`/images/${id}`),
 };
 

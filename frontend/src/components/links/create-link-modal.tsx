@@ -133,8 +133,8 @@ function ImagePicker({ selected, onSelect }: { selected: string | null; onSelect
   const [uploading, setUploading] = useState(false);
 
   const { data: images, refetch } = useQuery({
-    queryKey: ['images'],
-    queryFn: () => imagesApi.list().then(r => r.data.data),
+    queryKey: ['preview-images'],
+    queryFn: () => imagesApi.listPreviews().then(r => r.data.data),
     enabled: open,
   });
 

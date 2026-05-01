@@ -156,6 +156,10 @@ export default function ProfilePage() {
   };
 
   const activeImage = images?.find((img: any) => img.id === user?.avatarId);
+  const sortedImages = images ? [
+    ...(activeImage ? [activeImage] : []),
+    ...(images.filter((img: any) => img.id !== user?.avatarId)),
+  ] : [];
 
   return (
     <div className="space-y-8 animate-fade-in max-w-2xl">
@@ -219,14 +223,14 @@ export default function ProfilePage() {
           <div className="flex justify-center py-4"><Loader2 className="w-5 h-5 animate-spin text-slate-500" /></div>
         ) : images?.length > 0 ? (
           <div className="grid grid-cols-3 gap-3">
-            {images.map((img: any) => {
+            {sortedImages.map((img: any) => {
               const isActive = img.id === user?.avatarId;
               return (
                 <div
                   key={img.id}
                   className="relative group aspect-square rounded-xl overflow-hidden"
                   style={{
-                    border: isActive ? '2px solid #6366f1' : '1px solid var(--glass-border)',
+                    border: isActive ? '2px solid #10b981' : '1px solid var(--glass-border)',
                     cursor: isActive ? 'default' : 'pointer',
                   }}
                   onClick={() => { if (!isActive) setAvatarMutation.mutate(img.id); }}
@@ -236,7 +240,7 @@ export default function ProfilePage() {
                   {/* Active badge */}
                   {isActive && (
                     <div className="absolute top-1.5 left-1.5 w-5 h-5 rounded-full flex items-center justify-center"
-                      style={{ background: '#6366f1' }}>
+                      style={{ background: '#10b981' }}>
                       <Check className="w-3 h-3 text-white" />
                     </div>
                   )}

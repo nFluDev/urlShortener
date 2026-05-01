@@ -22,7 +22,7 @@ export default () => ({
     dir: process.env.UPLOADS_DIR || './uploads',
     maxFileSizeMb: parseInt(process.env.MAX_FILE_SIZE_MB, 10) || 100,
     maxImagesPerUser: parseInt(process.env.MAX_IMAGES_PER_USER, 10) || 9,
-    maxPreviewImagesPerUser: parseInt(process.env.MAX_PREVIEW_IMAGES_PER_USER, 10) || 120,
+    maxPreviewImagesPerUser: parseInt(process.env.MAX_PREVIEW_IMAGES_PER_USER, 10) || 100,
   },
 
   rateLimit: {

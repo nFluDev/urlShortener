@@ -127,6 +127,13 @@ export class ImagesService {
     });
   }
 
+  async getUserPreviewImages(userId: string) {
+    return this.prisma.image.findMany({
+      where: { userId, isActive: true, isGallery: false },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
   async deleteImage(userId: string, imageId: string) {
     const image = await this.prisma.image.findFirst({ where: { id: imageId, userId } });
     if (!image) throw new NotFoundException('Image not found');
