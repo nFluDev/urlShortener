@@ -69,9 +69,16 @@ export class UsersService {
   }
 
   async updateProfile(userId: string, dto: UpdateProfileDto) {
+    const data: Record<string, any> = {};
+    if (dto.displayName !== undefined) data.displayName = dto.displayName;
+    if (dto.bio !== undefined) data.bio = dto.bio;
+    if (dto.avatarId !== undefined) data.avatarId = dto.avatarId;
+    if (dto.patreonUrl !== undefined) data.patreonUrl = dto.patreonUrl;
+    if (dto.donationUrl !== undefined) data.donationUrl = dto.donationUrl;
+
     const updated = await this.prisma.user.update({
       where: { id: userId },
-      data: dto,
+      data,
       select: {
         id: true,
         email: true,

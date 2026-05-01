@@ -14,8 +14,8 @@ import * as sharp from 'sharp';
 
 const ALLOWED_MIME = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 const AVATAR_SIZE = 256;
-const PREVIEW_WIDTH = 1200;
-const PREVIEW_HEIGHT = 630;
+const PREVIEW_WIDTH = 900;
+const PREVIEW_HEIGHT = 472;
 
 @Injectable()
 export class ImagesService {

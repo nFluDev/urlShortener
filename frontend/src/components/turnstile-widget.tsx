@@ -42,6 +42,9 @@ export function TurnstileWidget({ onToken, onError, resetKey }: Props) {
       widgetId.current = window.turnstile.render(ref.current, {
         sitekey: SITE_KEY,
         theme: 'auto',
+        size: 'compact',
+        retry: 'auto',
+        'retry-interval': 8000,
         callback: (token: string) => { if (mounted.current) onToken(token); },
         'error-callback': () => { if (mounted.current) onError?.(); },
         'expired-callback': () => {
@@ -76,5 +79,15 @@ export function TurnstileWidget({ onToken, onError, resetKey }: Props) {
   }, [resetKey]);
 
   if (!SITE_KEY) return null;
-  return <div ref={ref} />;
+  return (
+    <div
+      style={{
+        isolation: 'isolate',
+        contain: 'layout style',
+        touchAction: 'manipulation',
+      }}
+    >
+      <div ref={ref} />
+    </div>
+  );
 }

@@ -13,10 +13,7 @@ export class ConfigController {
   @ApiOperation({ summary: 'Get public site configuration (e.g. patreon URL)' })
   async getPublicConfig() {
     const admin = await this.prisma.user.findFirst({
-      where: {
-        role: 'ADMIN',
-        OR: [{ patreonUrl: { not: null } }, { donationUrl: { not: null } }],
-      },
+      where: { role: 'ADMIN' },
       select: { patreonUrl: true, donationUrl: true },
       orderBy: { createdAt: 'asc' },
     });

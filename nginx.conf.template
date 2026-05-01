@@ -84,10 +84,12 @@ http {
         }
 
         # ── Public assets & favicons ──
-        location = /favicon.ico  { proxy_pass http://frontend; }
-        location = /favicon.svg  { proxy_pass http://frontend; }
-        location = /robots.txt   { proxy_pass http://frontend; }
-        location /icons/         { proxy_pass http://frontend; }
+        location = /favicon.ico        { proxy_pass http://frontend; }
+        location = /favicon.svg        { proxy_pass http://frontend; }
+        location = /favicon.png        { proxy_pass http://frontend; }
+        location = /apple-touch-icon.png { proxy_pass http://frontend; }
+        location = /robots.txt         { proxy_pass http://frontend; }
+        location /icons/               { proxy_pass http://frontend; }
 
         # ── Homepage ──
         location = / {
