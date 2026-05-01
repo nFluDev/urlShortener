@@ -12,20 +12,35 @@ export class ConfigController {
   @Get()
   @ApiOperation({ summary: 'Get public site configuration' })
   async getPublicConfig() {
-    const admin = await this.prisma.user.findFirst({
-      where: { role: 'ADMIN' },
-      select: { donateLinks: true },
-      orderBy: { createdAt: 'asc' },
-    });
-
     let donateLinks: string[] = [];
-    if (admin?.donateLinks) {
-      try { donateLinks = JSON.parse(admin.donateLinks); } catch {}
+
+    try {
+      const admin = await this.prisma.user.findFirst({
+        where: { role: 'ADMIN' },
+        select: { donateLinks: true, patreonUrl: true, donationUrl: true },
+        orderBy: { createdAt: 'asc' },
+      });
+
+      if (admin?.donateLinks) {
+        try { donateLinks = JSON.parse(admin.donateLinks); } catch {}
+      }
+
+      // Fallback to legacy fields if donateLinks is empty
+      if (donateLinks.length === 0 && admin?.patreonUrl) donateLinks.push(admin.patreonUrl);
+      if (donateLinks.length === 0 && admin?.donationUrl) donateLinks.push(admin.donationUrl);
+    } catch {
+      // donateLinks column may not exist yet — try legacy fields only
+      try {
+        const admin = await this.prisma.user.findFirst({
+          where: { role: 'ADMIN' },
+          select: { patreonUrl: true, donationUrl: true },
+          orderBy: { createdAt: 'asc' },
+        });
+        if (admin?.patreonUrl) donateLinks.push(admin.patreonUrl);
+        else if (admin?.donationUrl) donateLinks.push(admin.donationUrl);
+      } catch {}
     }
 
-    return {
-      success: true,
-      data: { donateLinks },
-    };
+    return { success: true, data: { donateLinks } };
   }
 }

@@ -69,15 +69,28 @@ function DonateSettings() {
             <label className="block text-xs font-medium mb-1" style={{ color: 'var(--text-secondary)' }}>
               Patreon
             </label>
-            <div className="flex items-center">
+            <div className="flex items-stretch">
               <span
-                className="input-base rounded-r-none border-r-0 text-xs select-none whitespace-nowrap"
-                style={{ color: 'var(--text-secondary)', background: 'var(--input-bg, rgba(255,255,255,0.05))' }}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  padding: '0 0.75rem',
+                  fontSize: '0.8125rem',
+                  whiteSpace: 'nowrap',
+                  flexShrink: 0,
+                  background: 'var(--input-bg)',
+                  border: '1px solid var(--input-border)',
+                  borderRight: 'none',
+                  borderRadius: '0.75rem 0 0 0.75rem',
+                  color: 'var(--text-muted)',
+                  userSelect: 'none',
+                }}
               >
                 patreon.com/
               </span>
               <input
-                className="input-base rounded-l-none flex-1"
+                className="input-base"
+                style={{ borderRadius: '0 0.75rem 0.75rem 0' }}
                 placeholder="yourpage"
                 value={patreonUser}
                 onChange={(e) => setPatreonUser(e.target.value)}
