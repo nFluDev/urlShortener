@@ -17,17 +17,13 @@ export class ConfigController {
     try {
       const admin = await this.prisma.user.findFirst({
         where: { role: 'ADMIN' },
-        select: { donateLinks: true, patreonUrl: true, donationUrl: true },
+        select: { donateLinks: true },
         orderBy: { createdAt: 'asc' },
       });
 
       if (admin?.donateLinks) {
         try { donateLinks = JSON.parse(admin.donateLinks); } catch {}
       }
-
-      // Fallback to legacy fields if donateLinks is empty
-      if (donateLinks.length === 0 && admin?.patreonUrl) donateLinks.push(admin.patreonUrl);
-      if (donateLinks.length === 0 && admin?.donationUrl) donateLinks.push(admin.donationUrl);
     } catch {
       // donateLinks column may not exist yet — try legacy fields only
       try {
