@@ -64,8 +64,8 @@ import { CleanupWorker } from './workers/cleanup.worker';
     DomainsModule,
     ImagesModule,
     AdminModule,
-    RedirectModule,
     SiteConfigModule,
+    RedirectModule,
   ],
   providers: [
     {
