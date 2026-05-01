@@ -31,6 +31,7 @@ model User {
 
   patreonUrl  String?
   donationUrl String?
+  donateLinks String?
 
   dailyLinkLimit   Int?
   monthlyLinkLimit Int?

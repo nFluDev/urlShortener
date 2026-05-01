@@ -3,7 +3,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { adminApi, usersApi } from '@/lib/api';
 import { formatNumber } from '@/lib/utils';
-import { Users, Link2, MousePointer, TrendingUp, Heart, Save, Loader2 } from 'lucide-react';
+import { Users, Link2, MousePointer, TrendingUp, Heart, Save, Loader2, Plus, X } from 'lucide-react';
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
 import Link from 'next/link';
 import { ArrowUpRight } from 'lucide-react';
@@ -12,24 +12,37 @@ import { toast } from 'sonner';
 
 function DonateSettings() {
   const qc = useQueryClient();
-  const [patreonUrl, setPatreonUrl] = useState('');
-  const [donationUrl, setDonationUrl] = useState('');
+  const [patreonUser, setPatreonUser] = useState('');
+  const [otherLinks, setOtherLinks] = useState<string[]>([]);
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
-    // Load from current admin's own profile, not from public config
     usersApi.me().then((r) => {
-      setPatreonUrl(r.data.data.patreonUrl || '');
-      setDonationUrl(r.data.data.donationUrl || '');
+      const raw = r.data.data.donateLinks;
+      let links: string[] = [];
+      try { links = raw ? JSON.parse(raw) : []; } catch {}
+      const patreon = links.find((l: string) => l.includes('patreon.com/'));
+      if (patreon) {
+        const m = patreon.match(/patreon\.com\/(.+)/);
+        setPatreonUser(m ? m[1] : '');
+      }
+      setOtherLinks(links.filter((l: string) => !l.includes('patreon.com/')));
       setLoaded(true);
     }).catch(() => setLoaded(true));
   }, []);
 
+  const addLink = () => setOtherLinks((prev) => [...prev, '']);
+  const removeLink = (i: number) => setOtherLinks((prev) => prev.filter((_, idx) => idx !== i));
+  const updateLink = (i: number, val: string) =>
+    setOtherLinks((prev) => prev.map((l, idx) => (idx === i ? val : l)));
+
   const saveMutation = useMutation({
-    mutationFn: () => usersApi.updateProfile({
-      patreonUrl: patreonUrl.trim() || null,
-      donationUrl: donationUrl.trim() || null,
-    }),
+    mutationFn: () => {
+      const links: string[] = [];
+      if (patreonUser.trim()) links.push(`https://patreon.com/${patreonUser.trim()}`);
+      links.push(...otherLinks.map((l) => l.trim()).filter(Boolean));
+      return usersApi.updateProfile({ donateLinks: links.length > 0 ? JSON.stringify(links) : null });
+    },
     onSuccess: () => {
       toast.success('Donate settings saved');
       qc.invalidateQueries({ queryKey: ['public-config'] });
@@ -44,7 +57,7 @@ function DonateSettings() {
         <h2 className="font-semibold">Donate / Support Settings</h2>
       </div>
       <p className="text-xs text-slate-500">
-        If set, a "Support" button will appear globally for all visitors. Leave blank to hide.
+        A "Support" button appears globally when at least one link is set. Leave all blank to hide.
       </p>
       {!loaded ? (
         <div className="flex items-center gap-2 text-slate-500 text-sm">
@@ -54,26 +67,51 @@ function DonateSettings() {
         <div className="space-y-3">
           <div>
             <label className="block text-xs font-medium mb-1" style={{ color: 'var(--text-secondary)' }}>
-              Patreon URL
+              Patreon
             </label>
-            <input
-              className="input-base"
-              placeholder="https://patreon.com/yourpage"
-              value={patreonUrl}
-              onChange={(e) => setPatreonUrl(e.target.value)}
-            />
+            <div className="flex items-center">
+              <span
+                className="input-base rounded-r-none border-r-0 text-xs select-none whitespace-nowrap"
+                style={{ color: 'var(--text-secondary)', background: 'var(--input-bg, rgba(255,255,255,0.05))' }}
+              >
+                patreon.com/
+              </span>
+              <input
+                className="input-base rounded-l-none flex-1"
+                placeholder="yourpage"
+                value={patreonUser}
+                onChange={(e) => setPatreonUser(e.target.value)}
+              />
+            </div>
           </div>
-          <div>
-            <label className="block text-xs font-medium mb-1" style={{ color: 'var(--text-secondary)' }}>
-              Donation URL (fallback if no Patreon)
-            </label>
-            <input
-              className="input-base"
-              placeholder="https://buymeacoffee.com/yourpage"
-              value={donationUrl}
-              onChange={(e) => setDonationUrl(e.target.value)}
-            />
-          </div>
+
+          {otherLinks.map((link, i) => (
+            <div key={i} className="flex items-center gap-2">
+              <input
+                className="input-base flex-1"
+                placeholder="https://buymeacoffee.com/yourpage"
+                value={link}
+                onChange={(e) => updateLink(i, e.target.value)}
+              />
+              <button
+                onClick={() => removeLink(i)}
+                className="p-2 rounded-lg transition-colors"
+                style={{ color: 'var(--text-secondary)' }}
+                title="Remove"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          ))}
+
+          <button
+            onClick={addLink}
+            className="flex items-center gap-1.5 text-xs transition-colors hover:opacity-80"
+            style={{ color: 'var(--text-secondary)' }}
+          >
+            <Plus className="w-3.5 h-3.5" /> Add donate URL
+          </button>
+
           <button
             onClick={() => saveMutation.mutate()}
             disabled={saveMutation.isPending}

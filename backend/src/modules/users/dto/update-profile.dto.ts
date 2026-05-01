@@ -31,4 +31,9 @@ export class UpdateProfileDto {
   @IsOptional()
   @IsString()
   avatarId?: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @IsString()
+  donateLinks?: string | null;
 }

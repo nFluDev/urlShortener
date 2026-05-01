@@ -33,6 +33,7 @@ export class UsersService {
         isEmailVerified: true,
         patreonUrl: true,
         donationUrl: true,
+        donateLinks: true,
         createdAt: true,
         lastLoginAt: true,
         _count: { select: { links: true } },
@@ -75,6 +76,7 @@ export class UsersService {
     if (dto.avatarId !== undefined) data.avatarId = dto.avatarId;
     if (dto.patreonUrl !== undefined) data.patreonUrl = dto.patreonUrl;
     if (dto.donationUrl !== undefined) data.donationUrl = dto.donationUrl;
+    if (dto.donateLinks !== undefined) data.donateLinks = dto.donateLinks;
 
     const updated = await this.prisma.user.update({
       where: { id: userId },
@@ -88,6 +90,7 @@ export class UsersService {
         avatarId: true,
         patreonUrl: true,
         donationUrl: true,
+        donateLinks: true,
         isEmailVerified: true,
       },
     });
