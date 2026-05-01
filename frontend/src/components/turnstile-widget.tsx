@@ -42,7 +42,6 @@ export function TurnstileWidget({ onToken, onError, resetKey }: Props) {
       widgetId.current = window.turnstile.render(ref.current, {
         sitekey: SITE_KEY,
         theme: 'auto',
-        size: 'compact',
         retry: 'auto',
         'retry-interval': 8000,
         callback: (token: string) => { if (mounted.current) onToken(token); },

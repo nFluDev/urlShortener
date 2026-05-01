@@ -18,13 +18,13 @@ export class UpdateProfileDto {
   @ApiPropertyOptional()
   @Transform(({ value }) => (value === '' || value === null) ? null : value)
   @ValidateIf((o) => o.patreonUrl !== null && o.patreonUrl !== undefined)
-  @IsUrl({}, { message: 'Invalid Patreon URL' })
+  @IsUrl({ require_tld: true, require_protocol: true, protocols: ['http', 'https'] }, { message: 'Invalid Patreon URL' })
   patreonUrl?: string | null;
 
   @ApiPropertyOptional()
   @Transform(({ value }) => (value === '' || value === null) ? null : value)
   @ValidateIf((o) => o.donationUrl !== null && o.donationUrl !== undefined)
-  @IsUrl({}, { message: 'Invalid donation URL' })
+  @IsUrl({ require_tld: true, require_protocol: true, protocols: ['http', 'https'] }, { message: 'Invalid donation URL' })
   donationUrl?: string | null;
 
   @ApiPropertyOptional({ nullable: true })
