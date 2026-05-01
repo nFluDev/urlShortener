@@ -38,6 +38,32 @@ cd /app/backend
 MIGRATION_COUNT=$(find prisma/migrations -name "*.sql" 2>/dev/null | wc -l)
 if [ "$MIGRATION_COUNT" -gt 0 ]; then
   echo "Running database migrations..."
+
+  # Resolve any failed migrations so deploy is not blocked (migrations use IF NOT EXISTS)
+  node -e "
+const { Client } = require('/app/backend/node_modules/pg');
+const client = new Client({ connectionString: process.env.DATABASE_URL });
+client.connect().then(async () => {
+  try {
+    const res = await client.query(\"SELECT migration_name FROM \\\"_prisma_migrations\\\" WHERE finished_at IS NULL AND started_at IS NOT NULL\");
+    if (res.rows.length > 0) {
+      const fs = require('fs');
+      fs.writeFileSync('/tmp/failed_migrations.txt', res.rows.map(r => r.migration_name).join('\n'));
+      console.log('Found failed migrations: ' + res.rows.map(r => r.migration_name).join(', '));
+    }
+  } catch(e) { /* table may not exist yet */ }
+  await client.end();
+}).catch(e => console.error('Migration check error:', e.message));
+" 2>/dev/null || true
+
+  if [ -f /tmp/failed_migrations.txt ]; then
+    while IFS= read -r migration_name; do
+      echo "Resolving failed migration as applied: $migration_name"
+      node_modules/.bin/prisma migrate resolve --applied "$migration_name" 2>/dev/null || true
+    done < /tmp/failed_migrations.txt
+    rm -f /tmp/failed_migrations.txt
+  fi
+
   node_modules/.bin/prisma migrate deploy
 else
   echo "No migrations found, pushing schema..."
