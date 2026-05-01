@@ -131,6 +131,7 @@ function CalendarPicker({ value, onChange, onClose }: { value: Date | null; onCh
 function ImagePicker({ selected, onSelect }: { selected: string | null; onSelect: (id: string | null, url: string | null) => void }) {
   const [open, setOpen] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [selectedUrl, setSelectedUrl] = useState<string | null>(null);
 
   const { data: images, refetch } = useQuery({
     queryKey: ['preview-images'],
@@ -144,15 +145,31 @@ function ImagePicker({ selected, onSelect }: { selected: string | null; onSelect
     setUploading(true);
     try {
       const res = await imagesApi.uploadPreview(file);
-      refetch();
+      await refetch();
       const img = res.data.data;
-      onSelect(img.id, `/uploads/${img.filename}`);
+      const url = img.url || `/uploads/${img.filename}`;
+      onSelect(img.id, url);
+      setSelectedUrl(url);
+      setOpen(false);
       toast.success('Image uploaded');
     } catch (err: any) {
       toast.error(err.message);
     } finally {
       setUploading(false);
+      e.target.value = '';
     }
+  };
+
+  const handleSelect = (img: any) => {
+    const url = img.url || `/uploads/${img.filename}`;
+    onSelect(img.id, url);
+    setSelectedUrl(url);
+    setOpen(false);
+  };
+
+  const handleRemove = () => {
+    onSelect(null, null);
+    setSelectedUrl(null);
   };
 
   return (
@@ -161,7 +178,7 @@ function ImagePicker({ selected, onSelect }: { selected: string | null; onSelect
         <label className="block text-sm font-medium">Preview Image</label>
         <div className="flex gap-2">
           {selected && (
-            <button type="button" onClick={() => onSelect(null, null)}
+            <button type="button" onClick={handleRemove}
               className="text-xs text-red-400 hover:text-red-300">Remove</button>
           )}
           <button type="button" onClick={() => setOpen(!open)}
@@ -171,10 +188,9 @@ function ImagePicker({ selected, onSelect }: { selected: string | null; onSelect
         </div>
       </div>
 
-      {selected && !open && (
+      {selected && !open && selectedUrl && (
         <div className="h-24 rounded-lg overflow-hidden border border-white/10">
-          <img src={`/uploads/${(images as any[])?.find((i: any) => i.id === selected)?.filename || ''}`}
-            className="w-full h-full object-cover" alt="preview" />
+          <img src={selectedUrl} className="w-full h-full object-cover" alt="preview" />
         </div>
       )}
 
@@ -183,21 +199,19 @@ function ImagePicker({ selected, onSelect }: { selected: string | null; onSelect
           <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }}
             exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
             <div className="border border-white/10 rounded-xl p-3" style={{ background: 'rgba(15,23,42,0.5)' }}>
-              {/* Upload button */}
               <label className="flex items-center gap-2 cursor-pointer px-3 py-2 rounded-lg border border-dashed border-white/20 hover:border-indigo-500/50 transition-colors mb-3 text-sm text-slate-400 hover:text-slate-200">
                 {uploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
                 Upload new image
                 <input type="file" accept="image/*" className="hidden" onChange={handleUpload} disabled={uploading} />
               </label>
-              {/* Image grid */}
               {images?.length ? (
                 <div className="grid grid-cols-3 gap-2 max-h-48 overflow-y-auto">
                   {(images as any[]).map((img: any) => (
                     <button key={img.id} type="button"
-                      onClick={() => { onSelect(img.id, `/uploads/${img.filename}`); setOpen(false); }}
+                      onClick={() => handleSelect(img)}
                       className={cn('relative aspect-video rounded-lg overflow-hidden border-2 transition-all',
                         selected === img.id ? 'border-indigo-500' : 'border-transparent hover:border-white/30')}>
-                      <img src={`/uploads/${img.filename}`} className="w-full h-full object-cover" alt="" />
+                      <img src={img.url || `/uploads/${img.filename}`} className="w-full h-full object-cover" alt="" />
                       {selected === img.id && (
                         <div className="absolute inset-0 flex items-center justify-center bg-indigo-500/30">
                           <Check className="w-4 h-4 text-white" />
@@ -341,6 +355,7 @@ export function CreateLinkModal({ onClose, onCreated }: Props) {
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [expiresAt, setExpiresAt] = useState<string | undefined>(undefined);
   const [previewImageId, setPreviewImageId] = useState<string | null>(null);
+  const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
 
   const isAdmin = typeof window !== 'undefined'
     ? (() => { try { const s = JSON.parse(localStorage.getItem('auth-storage') || '{}'); return s?.state?.user?.role === 'ADMIN'; } catch { return false; } })()
@@ -457,7 +472,7 @@ export function CreateLinkModal({ onClose, onCreated }: Props) {
 
                 <ImagePicker
                   selected={previewImageId}
-                  onSelect={(id) => setPreviewImageId(id)}
+                  onSelect={(id, url) => { setPreviewImageId(id); setPreviewImageUrl(url); }}
                 />
 
                 <div>

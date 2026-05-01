@@ -15,7 +15,7 @@ export function GlobalCorner() {
         const { patreonUrl, donationUrl } = r.data.data;
         return (patreonUrl || donationUrl) ?? null;
       }),
-    staleTime: 60_000,
+    staleTime: 0,
     retry: 2,
     retryDelay: 3000,
   });

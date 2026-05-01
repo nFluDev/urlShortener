@@ -8,7 +8,7 @@ import { useAuthStore } from '@/store/auth-store';
 import { toast } from 'sonner';
 import {
   Loader2, Camera, Trash2, Check, Eye, EyeOff, Mail,
-  Lock, User, ImageIcon, ChevronRight, X,
+  Lock, User, ImageIcon, ChevronRight, X, Link2,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
@@ -17,13 +17,16 @@ type PasswordForm = { currentPassword: string; newPassword: string; confirmPassw
 type EmailStep = 'idle' | 'verify_old' | 'verify_new' | 'done';
 
 const MAX_IMAGES = 9;
+const MAX_PREVIEW_IMAGES = 100;
 
 export default function ProfilePage() {
   const qc = useQueryClient();
   const { user, setUser } = useAuthStore();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const previewFileInputRef = useRef<HTMLInputElement>(null);
 
   const [uploadingImage, setUploadingImage] = useState(false);
+  const [uploadingPreview, setUploadingPreview] = useState(false);
   const [showCurrentPw, setShowCurrentPw] = useState(false);
   const [showNewPw, setShowNewPw] = useState(false);
 
@@ -40,6 +43,11 @@ export default function ProfilePage() {
   const { data: images, isLoading: imagesLoading } = useQuery({
     queryKey: ['my-images'],
     queryFn: () => imagesApi.list().then((r) => r.data.data),
+  });
+
+  const { data: previewImages, isLoading: previewImagesLoading } = useQuery({
+    queryKey: ['preview-images'],
+    queryFn: () => imagesApi.listPreviews().then((r) => r.data.data),
   });
 
   const setAvatarMutation = useMutation({
@@ -59,6 +67,15 @@ export default function ProfilePage() {
         setUser({ ...user!, avatarId: undefined, avatarUrl: undefined });
       }
       toast.success('Image removed');
+    },
+    onError: (err: any) => toast.error(err.message),
+  });
+
+  const deletePreviewMutation = useMutation({
+    mutationFn: (id: string) => imagesApi.delete(id),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['preview-images'] });
+      toast.success('Preview image removed');
     },
     onError: (err: any) => toast.error(err.message),
   });
@@ -89,7 +106,7 @@ export default function ProfilePage() {
     if (!file) return;
     setUploadingImage(true);
     try {
-      const res = await imagesApi.upload(file);
+      await imagesApi.upload(file);
       qc.invalidateQueries({ queryKey: ['my-images'] });
       toast.success('Image uploaded');
     } catch (err: any) {
@@ -97,6 +114,22 @@ export default function ProfilePage() {
     } finally {
       setUploadingImage(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  };
+
+  const handlePreviewUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingPreview(true);
+    try {
+      await imagesApi.uploadPreview(file);
+      qc.invalidateQueries({ queryKey: ['preview-images'] });
+      toast.success('Preview image uploaded');
+    } catch (err: any) {
+      toast.error(err.message);
+    } finally {
+      setUploadingPreview(false);
+      if (previewFileInputRef.current) previewFileInputRef.current.value = '';
     }
   };
 
@@ -231,6 +264,7 @@ export default function ProfilePage() {
                   className="relative group aspect-square rounded-xl overflow-hidden"
                   style={{
                     border: isActive ? '2px solid #10b981' : '1px solid var(--glass-border)',
+                    boxShadow: isActive ? '0 0 10px rgba(16,185,129,0.35)' : undefined,
                     cursor: isActive ? 'default' : 'pointer',
                   }}
                   onClick={() => { if (!isActive) setAvatarMutation.mutate(img.id); }}
@@ -271,6 +305,61 @@ export default function ProfilePage() {
             <Camera className="w-8 h-8 text-slate-600 mx-auto mb-2" />
             <p className="text-slate-500 text-sm">No photos yet</p>
             <p className="text-slate-600 text-xs mt-1">Upload up to {MAX_IMAGES} profile photos</p>
+          </div>
+        )}
+      </section>
+
+      {/* Link Preview Images Gallery */}
+      <section className="card space-y-5">
+        <div className="flex items-center justify-between">
+          <h2 className="font-semibold flex items-center gap-2">
+            <Link2 className="w-4 h-4 text-slate-400" />
+            Link Preview Images
+            <span className="text-xs text-slate-500 font-normal ml-1">
+              {previewImages?.length ?? 0}/{MAX_PREVIEW_IMAGES}
+            </span>
+          </h2>
+          {(previewImages?.length ?? 0) < MAX_PREVIEW_IMAGES && (
+            <button
+              onClick={() => previewFileInputRef.current?.click()}
+              disabled={uploadingPreview}
+              className="btn-secondary text-sm flex items-center gap-2 py-1.5"
+            >
+              {uploadingPreview ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Camera className="w-3.5 h-3.5" />}
+              Upload
+            </button>
+          )}
+          <input ref={previewFileInputRef} type="file" accept="image/*" className="hidden" onChange={handlePreviewUpload} />
+        </div>
+
+        <p className="text-xs text-slate-500 -mt-2">
+          These images appear as OG/social media previews on your short links. Independent from profile photos.
+        </p>
+
+        {previewImagesLoading ? (
+          <div className="flex justify-center py-4"><Loader2 className="w-5 h-5 animate-spin text-slate-500" /></div>
+        ) : previewImages?.length > 0 ? (
+          <div className="grid grid-cols-2 gap-3">
+            {(previewImages as any[]).map((img: any) => (
+              <div key={img.id} className="relative group aspect-video rounded-xl overflow-hidden"
+                style={{ border: '1px solid var(--glass-border)' }}>
+                <img src={img.url || `/uploads/${img.filename}`} alt="preview" className="w-full h-full object-cover" />
+                <button
+                  onClick={() => deletePreviewMutation.mutate(img.id)}
+                  disabled={deletePreviewMutation.isPending}
+                  className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                  style={{ background: 'rgba(239,68,68,0.85)' }}
+                >
+                  <Trash2 className="w-3 h-3 text-white" />
+                </button>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="text-center py-8 rounded-xl" style={{ border: '1px dashed rgba(255,255,255,0.1)' }}>
+            <Link2 className="w-8 h-8 text-slate-600 mx-auto mb-2" />
+            <p className="text-slate-500 text-sm">No preview images yet</p>
+            <p className="text-slate-600 text-xs mt-1">Upload images to use as OG previews on your links</p>
           </div>
         )}
       </section>
