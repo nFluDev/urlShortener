@@ -52,8 +52,8 @@ export function GlobalCorner() {
 
   return (
     <div className="fixed top-4 right-4 z-[200] flex items-center gap-2">
-      {/* Donate buttons: desktop only — on mobile they live inside the sidebar */}
-      {donateLinks.length === 1 && (
+      {/* Donate buttons: dashboard only, desktop only — hidden on homepage and mobile */}
+      {pathname !== '/' && donateLinks.length === 1 && (
         <a
           href={donateLinks[0]}
           target="_blank"
@@ -67,7 +67,7 @@ export function GlobalCorner() {
         </a>
       )}
 
-      {donateLinks.length >= 2 && (
+      {pathname !== '/' && donateLinks.length >= 2 && (
         <div className="relative hidden md:block" ref={dropdownRef}>
           <button
             onClick={() => setOpen((v) => !v)}
