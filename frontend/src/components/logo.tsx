@@ -1,6 +1,6 @@
 import { cn } from '@/lib/utils';
 
-export function Logo({ className }: { className?: string }) {
+export function Logo({ className, iconOnly }: { className?: string; iconOnly?: boolean }) {
   return (
     <div className={cn('flex items-center gap-2.5 select-none', className)}>
       <svg width="30" height="30" viewBox="0 0 30 30" fill="none" xmlns="http://www.w3.org/2000/svg" className="flex-shrink-0">
@@ -13,17 +13,19 @@ export function Logo({ className }: { className?: string }) {
         <rect x="1" y="3" width="18" height="11" rx="5.5" stroke="url(#logoG)" strokeWidth="2.3" fill="none"/>
         <rect x="11" y="16" width="18" height="11" rx="5.5" stroke="url(#logoG)" strokeWidth="2.3" fill="none"/>
       </svg>
-      <span
-        className="font-bold text-[17px] leading-none tracking-tight"
-        style={{
-          background: 'linear-gradient(135deg, #6366f1, #a855f7)',
-          WebkitBackgroundClip: 'text',
-          WebkitTextFillColor: 'transparent',
-          backgroundClip: 'text',
-        }}
-      >
-        nFlu.dev
-      </span>
+      {!iconOnly && (
+        <span
+          className="font-bold text-[17px] leading-none tracking-tight"
+          style={{
+            background: 'linear-gradient(135deg, #6366f1, #a855f7)',
+            WebkitBackgroundClip: 'text',
+            WebkitTextFillColor: 'transparent',
+            backgroundClip: 'text',
+          }}
+        >
+          nFlu.dev
+        </span>
+      )}
     </div>
   );
 }
