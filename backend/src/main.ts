@@ -74,6 +74,16 @@ async function bootstrap() {
     SwaggerModule.setup('api/docs', app, document);
   }
 
+  const isProd = config.get('nodeEnv') === 'production';
+  const jwtSecret = config.get<string>('jwt.secret');
+  const cookieSecret = config.get<string>('cookie.secret');
+  if (jwtSecret === 'change-this-secret-in-production' || cookieSecret === 'change-this-cookie-secret') {
+    if (isProd) {
+      throw new Error('CRITICAL: Default JWT_SECRET or COOKIE_SECRET detected in production. Set strong random values.');
+    }
+    Logger.warn('Using default secrets — set JWT_SECRET and COOKIE_SECRET in production', 'Security');
+  }
+
   await app.listen(port, host);
   Logger.log(`Application running on http://${host}:${port}`, 'Bootstrap');
   Logger.log(`API docs: http://${host}:${port}/api/docs`, 'Bootstrap');

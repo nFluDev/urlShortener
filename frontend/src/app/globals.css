@@ -256,3 +256,11 @@ body {
 [data-theme="light"] .input-base {
   color-scheme: light;
 }
+
+/* Touch devices: always show elements that are hover-only on desktop */
+@media (hover: none) {
+  .touch-visible {
+    opacity: 1 !important;
+    pointer-events: auto !important;
+  }
+}

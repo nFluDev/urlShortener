@@ -53,7 +53,7 @@ export function Sidebar({ collapsed, onToggleCollapse, onCloseMobile, isMobile }
 
   return (
     <aside
-      className="h-screen flex flex-col relative"
+      className="h-full flex flex-col relative"
       style={{
         width: isCollapsed ? 64 : 240,
         minWidth: isCollapsed ? 64 : 240,

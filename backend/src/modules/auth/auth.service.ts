@@ -79,10 +79,10 @@ export class AuthService {
     }
 
     const existingEmail = await this.prisma.user.findUnique({ where: { email: dto.email.toLowerCase() } });
-    if (existingEmail) throw new ConflictException('Email already registered');
+    if (existingEmail) throw new ConflictException('This email or username is already registered');
 
     const existingUsername = await this.prisma.user.findUnique({ where: { username } });
-    if (existingUsername) throw new ConflictException('Username already taken');
+    if (existingUsername) throw new ConflictException('This email or username is already registered');
 
     const passwordHash = await bcrypt.hash(dto.password, 12);
 

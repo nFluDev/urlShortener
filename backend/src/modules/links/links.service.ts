@@ -32,6 +32,10 @@ export class LinksService {
   async createLink(userId: string, dto: CreateLinkDto, isAdmin = false) {
     await this.checkRateLimit(userId);
 
+    if (!/^https?:\/\//i.test(dto.originalUrl)) {
+      throw new BadRequestException('Only http and https URLs are allowed');
+    }
+
     // Custom alias allowed for admins (any domain) or any user with a custom domain
     if (dto.customAlias && !isAdmin && !dto.domainId) {
       dto = { ...dto, customAlias: undefined };
@@ -53,7 +57,7 @@ export class LinksService {
 
     let passwordHash: string | undefined;
     if (dto.password) {
-      passwordHash = await bcrypt.hash(dto.password, 10);
+      passwordHash = await bcrypt.hash(dto.password, 12);
     }
 
     const shortCode = await this.generateUniqueCode();

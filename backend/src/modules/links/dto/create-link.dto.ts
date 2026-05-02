@@ -52,6 +52,7 @@ export class CreateLinkDto {
   @IsOptional()
   @IsArray()
   @IsString({ each: true })
+  @MaxLength(50, { each: true })
   tags?: string[];
 
   @ApiPropertyOptional({ example: '2025-12-31T23:59:59Z' })

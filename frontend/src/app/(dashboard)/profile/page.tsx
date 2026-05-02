@@ -269,7 +269,12 @@ export default function ProfilePage() {
                   }}
                   onClick={() => { if (!isActive) setAvatarMutation.mutate(img.id); }}
                 >
-                  <img src={img.url} alt="uploaded" className="w-full h-full object-cover" />
+                  <img
+                    src={img.url || `/uploads/${img.filename}`}
+                    alt="uploaded"
+                    className="w-full h-full object-cover"
+                    onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
+                  />
 
                   {/* Active badge */}
                   {isActive && (
@@ -279,19 +284,19 @@ export default function ProfilePage() {
                     </div>
                   )}
 
-                  {/* Hover: dark overlay + "Set as avatar" hint */}
+                  {/* Hover: dark overlay + "Set as avatar" hint (desktop only) */}
                   {!isActive && (
-                    <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity flex items-end justify-center pb-2"
+                    <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity items-end justify-center pb-2 hidden sm:flex"
                       style={{ background: 'rgba(0,0,0,0.45)' }}>
                       <span className="text-xs text-white font-medium">Set as avatar</span>
                     </div>
                   )}
 
-                  {/* Delete button — top-right on hover */}
+                  {/* Delete button — always visible on touch, hover-only on desktop */}
                   <button
                     onClick={(e) => { e.stopPropagation(); deleteImageMutation.mutate(img.id); }}
                     disabled={deleteImageMutation.isPending}
-                    className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                    className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity touch-visible"
                     style={{ background: 'rgba(239,68,68,0.85)' }}
                   >
                     <Trash2 className="w-3 h-3 text-white" />
@@ -347,7 +352,7 @@ export default function ProfilePage() {
                 <button
                   onClick={() => deletePreviewMutation.mutate(img.id)}
                   disabled={deletePreviewMutation.isPending}
-                  className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                  className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity touch-visible"
                   style={{ background: 'rgba(239,68,68,0.85)' }}
                 >
                   <Trash2 className="w-3 h-3 text-white" />

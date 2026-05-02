@@ -31,11 +31,13 @@ function buildOgPage(link: any, shortUrl: string): string {
   const desc = link.description || '';
   const baseUrl = shortUrl.replace(/\/[^/]+$/, '');
   const img = link.previewImageUrl ? `${baseUrl}${link.previewImageUrl}` : '';
-  const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  const esc = (s: string) =>
+    s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/'/g, '&#39;');
+  const isSafeUrl = (url: string) => /^https?:\/\//i.test(url);
   // For password-protected links bots see OG tags but destination stays hidden.
   // Use JS redirect (not meta-refresh) — bots don't run JS, so they read OG tags.
   // meta-refresh causes Discord/Telegram to follow the redirect and lose the preview.
-  const destination = link.passwordHash ? null : link.originalUrl;
+  const destination = (link.passwordHash || !isSafeUrl(link.originalUrl)) ? null : link.originalUrl;
   return `<!DOCTYPE html><html><head><meta charset="UTF-8">
 <title>${esc(title)}</title>
 <meta property="og:type" content="website"/>

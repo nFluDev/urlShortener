@@ -52,7 +52,7 @@ export class ImagesService {
       if (!existsSync(existingFilepath)) {
         const userDir = join(this.uploadsDir, userId);
         if (!existsSync(userDir)) mkdirSync(userDir, { recursive: true });
-        const sp = sharp(file.buffer);
+        const sp = sharp(file.buffer).rotate();
         if (isGallery) {
           sp.resize({ width: AVATAR_SIZE, height: AVATAR_SIZE, fit: 'cover', withoutEnlargement: true });
         } else {
@@ -94,7 +94,7 @@ export class ImagesService {
     const filename = `${hash}.webp`;
     const filepath = join(userDir, filename);
 
-    const sharpPipeline = sharp(file.buffer);
+    const sharpPipeline = sharp(file.buffer).rotate();
     if (isGallery) {
       sharpPipeline.resize({ width: AVATAR_SIZE, height: AVATAR_SIZE, fit: 'cover', withoutEnlargement: true });
     } else {
