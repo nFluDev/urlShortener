@@ -12,6 +12,8 @@ import {
 import { AuthGuard } from '@nestjs/passport';
 import { ApiTags, ApiOperation } from '@nestjs/swagger';
 import { Request, Response } from 'express';
+import { JwtService } from '@nestjs/jwt';
+import { Throttle } from '@nestjs/throttler';
 import { AuthService } from './auth.service';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
@@ -30,6 +32,7 @@ export class AuthController {
     private auth: AuthService,
     private config: ConfigService,
     private turnstile: TurnstileService,
+    private jwt: JwtService,
   ) {}
 
   @Public()
@@ -58,7 +61,16 @@ export class AuthController {
 
   @Post('logout')
   @HttpCode(HttpStatus.OK)
-  async logout(@Res({ passthrough: true }) res: Response) {
+  async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    const token = req.cookies?.['access_token'];
+    if (token) {
+      try {
+        const decoded = this.jwt.decode(token) as { jti?: string; exp?: number } | null;
+        if (decoded?.jti && decoded?.exp) {
+          await this.auth.revokeToken(decoded.jti, decoded.exp);
+        }
+      } catch { /* decoding failure must not block logout */ }
+    }
     res.clearCookie('access_token');
     return { success: true, message: 'Logged out' };
   }
@@ -95,6 +107,7 @@ export class AuthController {
   @Public()
   @Post('forgot-password')
   @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 5, ttl: 3600 } })
   async forgotPassword(@Body() dto: ForgotPasswordDto) {
     await this.auth.forgotPassword(dto.email);
     return { success: true, message: 'If that email exists, a reset link has been sent' };
@@ -103,6 +116,7 @@ export class AuthController {
   @Public()
   @Post('reset-password')
   @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 10, ttl: 3600 } })
   async resetPassword(@Body() dto: ResetPasswordDto) {
     await this.auth.resetPassword(dto.token, dto.password);
     return { success: true, message: 'Password reset successfully' };

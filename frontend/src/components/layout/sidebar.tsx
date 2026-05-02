@@ -71,7 +71,7 @@ export function Sidebar({ collapsed, onToggleCollapse, onCloseMobile, isMobile }
 
   return (
     <aside
-      className="h-full flex flex-col relative"
+      className="h-full flex flex-col relative overflow-hidden"
       style={{
         width: isCollapsed ? 64 : 240,
         minWidth: isCollapsed ? 64 : 240,
@@ -108,7 +108,7 @@ export function Sidebar({ collapsed, onToggleCollapse, onCloseMobile, isMobile }
       </div>
 
       {/* Nav */}
-      <nav className="flex-1 p-2 space-y-0.5 overflow-y-auto overflow-x-hidden">
+      <nav className="flex-1 min-h-0 p-2 space-y-0.5 overflow-y-auto overflow-x-hidden">
         {navItems.map((item) => {
           const active =
             pathname === item.href ||

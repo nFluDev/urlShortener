@@ -16,7 +16,7 @@ import { RedisService } from '../../redis/redis.service';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
 import * as bcrypt from 'bcrypt';
-import { randomBytes, randomInt } from 'crypto';
+import { randomBytes, randomInt, randomUUID } from 'crypto';
 
 const RESERVED_USERNAMES = [
   'admin', 'root', 'system', 'api', 'support', 'help', 'billing',
@@ -271,6 +271,12 @@ export class AuthService {
   }
 
   async forgotPassword(email: string) {
+    // Per-email rate limit: max 5 per hour — silent to avoid enumeration
+    const rlKey = `pw_reset:${email.toLowerCase()}`;
+    const attempts = await this.redis.incr(rlKey);
+    if (attempts === 1) await this.redis.expire(rlKey, 3600);
+    if (attempts > 5) return;
+
     const user = await this.prisma.user.findUnique({ where: { email: email.toLowerCase() } });
     if (!user) return;
 
@@ -309,13 +315,21 @@ export class AuthService {
   }
 
   signToken(userId: string, email: string, role: string): string {
+    const jti = randomUUID();
     return this.jwt.sign(
-      { sub: userId, email, role },
+      { sub: userId, email, role, jti },
       {
         secret: this.config.get<string>('jwt.secret'),
         expiresIn: this.config.get<string>('jwt.expiresIn'),
       },
     );
+  }
+
+  async revokeToken(jti: string, exp: number): Promise<void> {
+    const remaining = Math.max(0, exp - Math.floor(Date.now() / 1000));
+    if (remaining > 0) {
+      await this.redis.set(`jwt:bl:${jti}`, '1', remaining);
+    }
   }
 
   private sanitizeUser(user: any) {
