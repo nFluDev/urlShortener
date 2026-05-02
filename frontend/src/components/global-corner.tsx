@@ -52,13 +52,13 @@ export function GlobalCorner() {
 
   return (
     <div className="fixed top-4 right-4 z-[200] flex items-center gap-2">
-      {/* Donate buttons: dashboard only, desktop only — hidden on homepage and mobile */}
+      {/* Donate buttons: dashboard only, lg+ only — hidden on homepage and smaller screens */}
       {pathname !== '/' && donateLinks.length === 1 && (
         <a
           href={donateLinks[0]}
           target="_blank"
           rel="noopener noreferrer"
-          className="hidden md:flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium transition-all hover:opacity-90"
+          className="hidden lg:flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium transition-all hover:opacity-90"
           style={buttonStyle}
           title="Support us"
         >
@@ -68,7 +68,7 @@ export function GlobalCorner() {
       )}
 
       {pathname !== '/' && donateLinks.length >= 2 && (
-        <div className="relative hidden md:block" ref={dropdownRef}>
+        <div className="relative hidden lg:block" ref={dropdownRef}>
           <button
             onClick={() => setOpen((v) => !v)}
             className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium transition-all hover:opacity-90"
@@ -108,7 +108,8 @@ export function GlobalCorner() {
         </div>
       )}
 
-      {pathname !== '/' && <ThemeToggle />}
+      {/* ThemeToggle: only on homepage — dashboard uses sidebar's toggle */}
+      {pathname === '/' && <ThemeToggle />}
     </div>
   );
 }

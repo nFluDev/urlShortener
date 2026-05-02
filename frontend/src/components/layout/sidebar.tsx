@@ -24,6 +24,7 @@ import { authApi, configApi } from '@/lib/api';
 import { toast } from 'sonner';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
+import { ThemeToggle } from '@/components/theme-toggle';
 
 const navItems = [
   { href: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
@@ -240,6 +241,7 @@ export function Sidebar({ collapsed, onToggleCollapse, onCloseMobile, isMobile }
                 )}
               </div>
             </Link>
+            <ThemeToggle />
             <button
               onClick={handleLogout}
               title="Log out"
@@ -292,6 +294,7 @@ export function Sidebar({ collapsed, onToggleCollapse, onCloseMobile, isMobile }
               <Settings className="w-3.5 h-3.5 flex-shrink-0 opacity-40" />
             </Link>
 
+            <ThemeToggle />
             <button
               onClick={handleLogout}
               className="p-2 rounded-xl transition-colors flex-shrink-0 hover:bg-white/5"
