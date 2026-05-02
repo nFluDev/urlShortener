@@ -195,6 +195,7 @@ model ApiKey {
   prefix     String
   isActive   Boolean   @default(true)
   lastUsedAt DateTime?
+  usageCount Int       @default(0)
 
   createdAt DateTime @default(now())
 

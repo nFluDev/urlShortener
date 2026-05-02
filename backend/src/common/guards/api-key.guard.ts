@@ -34,7 +34,7 @@ export class ApiKeyGuard implements CanActivate {
 
     await this.prisma.apiKey.update({
       where: { id: key.id },
-      data: { lastUsedAt: new Date() },
+      data: { lastUsedAt: new Date(), usageCount: { increment: 1 } },
     });
 
     request.user = key.user;
