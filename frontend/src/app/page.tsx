@@ -21,7 +21,7 @@ export default function HomePage() {
   return (
     <div className="min-h-screen flex flex-col">
       {/* Navbar */}
-      <nav className="flex items-center justify-between px-6 py-4 glass border-b border-white/5">
+      <nav className="flex items-center justify-between pl-6 pr-14 py-4 glass border-b border-white/5">
         <Logo />
         <div className="flex items-center gap-3">
           {user ? (
