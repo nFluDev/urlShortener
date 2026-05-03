@@ -1,4 +1,5 @@
 import { cn } from '@/lib/utils';
+import { APP_NAME } from '@/lib/app-config';
 
 export function Logo({ className, iconOnly }: { className?: string; iconOnly?: boolean }) {
   return (
@@ -23,7 +24,7 @@ export function Logo({ className, iconOnly }: { className?: string; iconOnly?: b
             backgroundClip: 'text',
           }}
         >
-          nFlu.dev
+          {APP_NAME}
         </span>
       )}
     </div>

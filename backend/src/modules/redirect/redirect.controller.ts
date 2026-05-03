@@ -8,6 +8,7 @@ import {
   HttpCode,
   HttpStatus,
   UnauthorizedException,
+  NotFoundException,
   Body,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation } from '@nestjs/swagger';
@@ -91,7 +92,15 @@ export class RedirectController {
     @Req() req: Request,
     @Res() res: Response,
   ) {
-    const link = await this.redirect.resolveCode(code);
+    let link: Awaited<ReturnType<typeof this.redirect.resolveCode>>;
+    try {
+      link = await this.redirect.resolveCode(code);
+    } catch (e) {
+      if (e instanceof NotFoundException) {
+        return res.redirect(302, `${this.appBase}/not-found`);
+      }
+      throw e;
+    }
 
     const userAgent = req.headers['user-agent'] || '';
     const shortUrl = `${this.appBase}/${code}`;

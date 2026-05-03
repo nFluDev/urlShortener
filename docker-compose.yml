@@ -38,6 +38,8 @@ services:
       INTERNAL_API_URL: http://localhost:3005
     volumes:
       - uploads:/app/uploads
+      # Custom brand assets — mount a directory or single file, then set NEXT_PUBLIC_FAVICON_URL=/brand/logo.svg
+      # - ./brand:/app/brand
     depends_on:
       db:
         condition: service_healthy

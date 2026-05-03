@@ -6,6 +6,7 @@ import { Lock, Loader2, Eye, EyeOff, Link2, ShieldAlert } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import { TurnstileWidget } from '@/components/turnstile-widget';
 import { GlobalCorner } from '@/components/global-corner';
+import { APP_NAME } from '@/lib/app-config';
 
 function PasswordContent() {
   const params = useSearchParams();
@@ -173,7 +174,7 @@ function PasswordContent() {
 
         <p className="text-center text-xs mt-6" style={{ color: 'var(--text-muted)' }}>
           Powered by{' '}
-          <a href="/" className="hover:underline" style={{ color: 'var(--accent)' }}>nFlu.dev</a>
+          <a href="/" className="hover:underline" style={{ color: 'var(--accent)' }}>{APP_NAME}</a>
         </p>
       </div>
     </div>

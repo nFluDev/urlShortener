@@ -5,6 +5,7 @@ import { motion } from 'framer-motion';
 import { ArrowRight, Link2, BarChart2, Shield, Globe, Zap, Users } from 'lucide-react';
 import { useAuthStore } from '@/store/auth-store';
 import { Logo } from '@/components/logo';
+import { APP_NAME } from '@/lib/app-config';
 
 const features = [
   { icon: Zap, title: 'Lightning Fast', desc: 'Redis-cached redirects with sub-millisecond latency.' },
@@ -122,7 +123,7 @@ export default function HomePage() {
 
       {/* Footer */}
       <footer className="mt-auto px-6 py-6 border-t border-white/5 flex items-center justify-between text-sm text-slate-500">
-        <span>© 2025 nFlu.dev</span>
+        <span>© 2025 {APP_NAME}</span>
         <div className="flex gap-4">
           <Link href="/login" className="hover:text-slate-300 transition-colors">Login</Link>
           <Link href="/register" className="hover:text-slate-300 transition-colors">Register</Link>
