@@ -53,7 +53,8 @@ export class TurnstileService {
       }
     } catch (err) {
       if (err instanceof BadRequestException) throw err;
-      this.logger.error('Turnstile network error (fail-open)', err);
+      this.logger.error('Turnstile network error (fail-closed)', err);
+      throw new BadRequestException('CAPTCHA verification unavailable. Please try again.');
     }
   }
 }

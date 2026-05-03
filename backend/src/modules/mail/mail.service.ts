@@ -2,6 +2,15 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as nodemailer from 'nodemailer';
 
+function esc(s: string): string {
+  return s
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 @Injectable()
 export class MailService {
   private readonly logger = new Logger(MailService.name);
@@ -22,6 +31,7 @@ export class MailService {
   async sendPasswordReset(email: string, name: string, token: string) {
     const appUrl = this.config.get<string>('appUrl');
     const resetUrl = `${appUrl}/reset-password?token=${token}`;
+    const safeUrl = esc(resetUrl);
 
     await this.send({
       to: email,
@@ -29,10 +39,10 @@ export class MailService {
       html: `
         <div style="font-family: sans-serif; max-width: 500px; margin: 0 auto;">
           <h2>Reset Your Password</h2>
-          <p>Hello ${name},</p>
+          <p>Hello ${esc(name)},</p>
           <p>You requested a password reset. Click the link below to set a new password:</p>
           <p>
-            <a href="${resetUrl}" style="
+            <a href="${safeUrl}" style="
               display: inline-block;
               padding: 12px 24px;
               background: #6366f1;
@@ -45,7 +55,7 @@ export class MailService {
           <p>If you didn't request this, please ignore this email.</p>
           <hr />
           <p style="color: #666; font-size: 12px;">
-            If the button doesn't work, copy and paste this URL: ${resetUrl}
+            If the button doesn't work, copy and paste this URL: ${safeUrl}
           </p>
         </div>
       `,
@@ -59,10 +69,10 @@ export class MailService {
       subject: `Welcome to ${this.config.get('appName')}!`,
       html: `
         <div style="font-family: sans-serif; max-width: 500px; margin: 0 auto;">
-          <h2>Welcome, ${name}!</h2>
+          <h2>Welcome, ${esc(name)}!</h2>
           <p>Your account is ready. Start creating short links today.</p>
           <p>
-            <a href="${appUrl}/dashboard" style="
+            <a href="${esc(appUrl)}/dashboard" style="
               display: inline-block;
               padding: 12px 24px;
               background: #6366f1;
@@ -84,7 +94,7 @@ export class MailService {
       html: `
         <div style="font-family: sans-serif; max-width: 500px; margin: 0 auto;">
           <h2>Verify Your Email</h2>
-          <p>Hello ${name},</p>
+          <p>Hello ${esc(name)},</p>
           <p>Enter the following code to verify your email address:</p>
           <div style="text-align: center; margin: 24px 0;">
             <span style="
@@ -97,7 +107,7 @@ export class MailService {
               color: #a5b4fc;
               border-radius: 8px;
               font-family: monospace;
-            ">${code}</span>
+            ">${esc(code)}</span>
           </div>
           <p style="color: #666; font-size: 13px;">This code expires in 24 hours. If you didn't create an account, ignore this email.</p>
         </div>
@@ -120,7 +130,7 @@ export class MailService {
       html: `
         <div style="font-family: sans-serif; max-width: 500px; margin: 0 auto;">
           <h2>${isOldEmail ? 'Confirm Email Change' : 'Verify New Email'}</h2>
-          <p>Hello ${name},</p>
+          <p>Hello ${esc(name)},</p>
           <p>${body}</p>
           <div style="text-align: center; margin: 24px 0;">
             <span style="
@@ -133,7 +143,7 @@ export class MailService {
               color: #a5b4fc;
               border-radius: 8px;
               font-family: monospace;
-            ">${code}</span>
+            ">${esc(code)}</span>
           </div>
           <p style="color: #666; font-size: 13px;">This code expires in 15 minutes. If you didn't request this, ignore this email.</p>
         </div>

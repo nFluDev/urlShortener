@@ -40,7 +40,7 @@ export default function DashboardPage() {
           </h1>
           <p className="text-slate-400 text-sm mt-1">Here's what's happening with your links</p>
         </div>
-        <Link href="/dashboard/links/new" className="btn-primary flex items-center gap-2">
+        <Link href="/links/new" className="btn-primary flex items-center gap-2">
           <Plus className="w-4 h-4" /> New Link
         </Link>
       </div>
@@ -66,7 +66,7 @@ export default function DashboardPage() {
       <div className="card">
         <div className="flex items-center justify-between mb-5">
           <h2 className="font-semibold">Clicks (last 30 days)</h2>
-          <Link href="/dashboard/analytics" className="text-sm text-indigo-400 hover:text-indigo-300 flex items-center gap-1">
+          <Link href="/analytics" className="text-sm text-indigo-400 hover:text-indigo-300 flex items-center gap-1">
             View all <ArrowUpRight className="w-3 h-3" />
           </Link>
         </div>
@@ -96,7 +96,7 @@ export default function DashboardPage() {
       <div className="card">
         <div className="flex items-center justify-between mb-4">
           <h2 className="font-semibold">Recent Links</h2>
-          <Link href="/dashboard/links" className="text-sm text-indigo-400 hover:text-indigo-300 flex items-center gap-1">
+          <Link href="/links" className="text-sm text-indigo-400 hover:text-indigo-300 flex items-center gap-1">
             View all <ArrowUpRight className="w-3 h-3" />
           </Link>
         </div>
@@ -120,7 +120,7 @@ export default function DashboardPage() {
           {!linksData?.links?.length && (
             <div className="text-center py-8 text-slate-500">
               <Link2 className="w-8 h-8 mx-auto mb-2 opacity-30" />
-              <p className="text-sm">No links yet. <Link href="/dashboard/links/new" className="text-indigo-400">Create your first!</Link></p>
+              <p className="text-sm">No links yet. <Link href="/links/new" className="text-indigo-400">Create your first!</Link></p>
             </div>
           )}
         </div>

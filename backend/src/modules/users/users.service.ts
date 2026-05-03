@@ -7,16 +7,20 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
+import { RedisService } from '../../redis/redis.service';
 import { MailService } from '../mail/mail.service';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { createHash, randomBytes, randomInt } from 'crypto';
 import * as bcrypt from 'bcrypt';
+import { ConfigService } from '@nestjs/config';
 
 @Injectable()
 export class UsersService {
   constructor(
     private prisma: PrismaService,
     private mail: MailService,
+    private redis: RedisService,
+    private config: ConfigService,
   ) {}
 
   async getProfile(userId: string) {
@@ -113,6 +117,25 @@ export class UsersService {
 
     const passwordHash = await bcrypt.hash(newPassword, 12);
     await this.prisma.user.update({ where: { id: userId }, data: { passwordHash } });
+    await this.invalidateAllSessions(userId);
+  }
+
+  private async invalidateAllSessions(userId: string): Promise<void> {
+    const raw = this.config.get<string>('jwt.expiresIn', '24h');
+    const ttl = this.parseJwtExpiry(raw);
+    await this.redis.set(`passwd_changed:${userId}`, Math.floor(Date.now() / 1000).toString(), ttl);
+  }
+
+  private parseJwtExpiry(value: string): number {
+    const m = value.match(/^(\d+)([smhd]?)$/);
+    if (!m) return 86400;
+    const n = parseInt(m[1], 10);
+    const u = m[2];
+    if (u === 's') return n;
+    if (u === 'm') return n * 60;
+    if (u === 'h') return n * 3600;
+    if (u === 'd') return n * 86400;
+    return n;
   }
 
   async initiateEmailChange(userId: string, newEmail: string) {

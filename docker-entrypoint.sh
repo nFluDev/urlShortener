@@ -6,8 +6,11 @@ echo "Starting URL Shortener..."
 # ── Generate nginx config from template ──────────────────────────
 PORT=${PORT:-80}
 export PORT
-envsubst '${PORT}' < /etc/nginx/nginx.conf.template > /etc/nginx/nginx.conf
-echo "nginx configured on port ${PORT}"
+# Derive APP_HOST from APP_URL (e.g. https://r.nflu.dev -> r.nflu.dev)
+APP_HOST=$(echo "${APP_URL:-http://localhost}" | sed 's|https\?://||' | cut -d/ -f1 | cut -d: -f1)
+export APP_HOST
+envsubst '${PORT} ${APP_HOST}' < /etc/nginx/nginx.conf.template > /etc/nginx/nginx.conf
+echo "nginx configured on port ${PORT}, host ${APP_HOST}"
 
 mkdir -p /var/log/nginx
 

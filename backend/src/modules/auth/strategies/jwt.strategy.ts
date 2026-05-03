@@ -23,11 +23,19 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     });
   }
 
-  async validate(payload: { sub: string; email: string; role: string; jti?: string }) {
+  async validate(payload: { sub: string; email: string; role: string; jti?: string; iat?: number }) {
     // Fast Redis blacklist check before hitting the DB
     if (payload.jti) {
       const revoked = await this.redis.get(`jwt:bl:${payload.jti}`);
       if (revoked) throw new UnauthorizedException('Token has been revoked');
+    }
+
+    // Reject tokens issued before the last password change/reset
+    if (payload.iat) {
+      const changedAt = await this.redis.get(`passwd_changed:${payload.sub}`);
+      if (changedAt && payload.iat < parseInt(changedAt, 10)) {
+        throw new UnauthorizedException('Session invalidated. Please log in again.');
+      }
     }
 
     const user = await this.prisma.user.findUnique({

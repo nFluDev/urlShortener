@@ -12,14 +12,14 @@ export default function NewLinkPage() {
 
   return (
     <div>
-      <Link href="/dashboard/links" className="flex items-center gap-2 text-sm text-slate-400 hover:text-slate-200 mb-6">
+      <Link href="/links" className="flex items-center gap-2 text-sm text-slate-400 hover:text-slate-200 mb-6">
         <ArrowLeft className="w-4 h-4" /> Back to Links
       </Link>
       <CreateLinkModal
-        onClose={() => router.push('/dashboard/links')}
+        onClose={() => router.push('/links')}
         onCreated={() => {
           qc.invalidateQueries({ queryKey: ['links'] });
-          router.push('/dashboard/links');
+          router.push('/links');
         }}
       />
     </div>

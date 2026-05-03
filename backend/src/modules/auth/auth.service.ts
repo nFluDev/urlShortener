@@ -312,6 +312,26 @@ export class AuthService {
       where: { id: reset.id },
       data: { usedAt: new Date() },
     });
+
+    await this.invalidateAllSessions(reset.userId);
+  }
+
+  async invalidateAllSessions(userId: string): Promise<void> {
+    const jwtExpiresIn = this.config.get<string>('jwt.expiresIn', '24h');
+    const ttlSeconds = this.parseExpiresIn(jwtExpiresIn);
+    await this.redis.set(`passwd_changed:${userId}`, Math.floor(Date.now() / 1000).toString(), ttlSeconds);
+  }
+
+  private parseExpiresIn(value: string): number {
+    const match = value.match(/^(\d+)([smhd]?)$/);
+    if (!match) return 86400;
+    const n = parseInt(match[1], 10);
+    const unit = match[2];
+    if (unit === 's') return n;
+    if (unit === 'm') return n * 60;
+    if (unit === 'h') return n * 3600;
+    if (unit === 'd') return n * 86400;
+    return n;
   }
 
   signToken(userId: string, email: string, role: string): string {

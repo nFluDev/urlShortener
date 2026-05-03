@@ -14,7 +14,7 @@ import { UsersService } from './users.service';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Public } from '../../common/decorators/public.decorator';
-import { IsString, IsNotEmpty, MinLength, IsEmail } from 'class-validator';
+import { IsString, IsNotEmpty, MinLength, MaxLength, IsEmail } from 'class-validator';
 
 class CreateApiKeyDto {
   @IsString()
@@ -29,6 +29,7 @@ class ChangePasswordDto {
 
   @IsString()
   @MinLength(8)
+  @MaxLength(128)
   newPassword: string;
 }
 

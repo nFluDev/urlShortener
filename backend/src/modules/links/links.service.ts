@@ -29,12 +29,28 @@ export class LinksService {
     private config: ConfigService,
   ) {}
 
+  private readonly PRIVATE_IP = /^(localhost$|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|::1$|fd[0-9a-f]{2}:)/i;
+
+  private assertSafeUrl(url: string): void {
+    let hostname: string;
+    try {
+      hostname = new URL(url).hostname;
+    } catch {
+      throw new BadRequestException('Invalid URL');
+    }
+    if (this.PRIVATE_IP.test(hostname)) {
+      throw new BadRequestException('URLs pointing to private or internal network addresses are not allowed');
+    }
+  }
+
   async createLink(userId: string, dto: CreateLinkDto, isAdmin = false) {
     await this.checkRateLimit(userId);
 
     if (!/^https?:\/\//i.test(dto.originalUrl)) {
       throw new BadRequestException('Only http and https URLs are allowed');
     }
+
+    this.assertSafeUrl(dto.originalUrl);
 
     // Custom alias allowed for admins (any domain) or any user with a custom domain
     if (dto.customAlias && !isAdmin && !dto.domainId) {
@@ -61,6 +77,13 @@ export class LinksService {
     }
 
     const shortCode = await this.generateUniqueCode();
+
+    if (dto.previewImageId) {
+      const img = await this.prisma.image.findFirst({
+        where: { id: dto.previewImageId, userId, isActive: true },
+      });
+      if (!img) throw new BadRequestException('Invalid previewImageId');
+    }
 
     if (dto.domainId) {
       const domain = await this.prisma.domain.findFirst({
@@ -140,6 +163,13 @@ export class LinksService {
   async updateLinkMeta(userId: string, linkId: string, dto: UpdateLinkMetaDto) {
     const link = await this.prisma.link.findFirst({ where: { id: linkId, userId } });
     if (!link) throw new NotFoundException('Link not found');
+
+    if (dto.previewImageId) {
+      const img = await this.prisma.image.findFirst({
+        where: { id: dto.previewImageId, userId, isActive: true },
+      });
+      if (!img) throw new BadRequestException('Invalid previewImageId');
+    }
 
     const updated = await this.prisma.link.update({
       where: { id: linkId },

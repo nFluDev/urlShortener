@@ -3,7 +3,6 @@ import {
   Get,
   Post,
   Param,
-  Query,
   Req,
   Res,
   HttpCode,
@@ -12,6 +11,7 @@ import {
   Body,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation } from '@nestjs/swagger';
+import { ConfigService } from '@nestjs/config';
 import { Request, Response } from 'express';
 import { RedirectService } from './redirect.service';
 import { Public } from '../../common/decorators/public.decorator';
@@ -34,9 +34,6 @@ function buildOgPage(link: any, shortUrl: string): string {
   const esc = (s: string) =>
     s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/'/g, '&#39;');
   const isSafeUrl = (url: string) => /^https?:\/\//i.test(url);
-  // For password-protected links bots see OG tags but destination stays hidden.
-  // Use JS redirect (not meta-refresh) — bots don't run JS, so they read OG tags.
-  // meta-refresh causes Discord/Telegram to follow the redirect and lose the preview.
   const destination = (link.passwordHash || !isSafeUrl(link.originalUrl)) ? null : link.originalUrl;
   return `<!DOCTYPE html><html><head><meta charset="UTF-8">
 <title>${esc(title)}</title>
@@ -70,47 +67,46 @@ class VerifyPasswordDto {
 @ApiTags('redirect')
 @Controller()
 export class RedirectController {
+  private readonly appBase: string;
+
   constructor(
     private redirect: RedirectService,
     private turnstile: TurnstileService,
-  ) {}
+    private config: ConfigService,
+  ) {
+    const appUrl = this.config.get<string>('appUrl', 'https://localhost');
+    try {
+      const parsed = new URL(appUrl);
+      this.appBase = `${parsed.protocol}//${parsed.host}`;
+    } catch {
+      this.appBase = appUrl;
+    }
+  }
 
   @Public()
   @Get(':code')
   @ApiOperation({ summary: 'Redirect to original URL' })
   async redirectLink(
     @Param('code') code: string,
-    @Query('p') password: string,
     @Req() req: Request,
     @Res() res: Response,
   ) {
     const link = await this.redirect.resolveCode(code);
 
-    const proto = String(req.headers['x-forwarded-proto'] || 'https');
-    const host = String(req.headers['host'] || '');
     const userAgent = req.headers['user-agent'] || '';
-    const shortUrl = `${proto}://${host}/${code}`;
+    const shortUrl = `${this.appBase}/${code}`;
 
-    // Serve OG preview to crawlers BEFORE password check.
-    // This lets Discord/Telegram/WhatsApp show proper cards for protected links.
     if ((link.title || link.description || link.previewImageUrl) && isBot(userAgent)) {
       return res.status(200).type('html').send(buildOgPage(link, shortUrl));
     }
 
-    // Password gate for real users
     if (link.passwordHash) {
-      if (!password) {
-        return res.redirect(302, `${proto}://${host}/pw?code=${code}`);
-      }
-      const valid = await this.redirect.verifyPassword(link, password);
-      if (!valid) {
-        return res.redirect(302, `${proto}://${host}/pw?code=${code}&error=wrong`);
-      }
+      return res.redirect(302, `${this.appBase}/pw?code=${code}`);
     }
 
     const ip =
       (req.headers['cf-connecting-ip'] as string) ||
-      (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ||
+      (req.headers['x-real-ip'] as string) ||
       req.ip;
     const referer = req.headers['referer'] || req.headers['referrer'] || '';
 
@@ -129,7 +125,7 @@ export class RedirectController {
   ) {
     const ip =
       (req.headers['cf-connecting-ip'] as string) ||
-      (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ||
+      (req.headers['x-real-ip'] as string) ||
       req.ip;
 
     await this.redirect.checkPasswordRateLimit(ip, code);

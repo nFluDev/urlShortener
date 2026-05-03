@@ -51,7 +51,7 @@ export class AuthController {
   async login(@Body() dto: LoginDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
     const ip =
       (req.headers['cf-connecting-ip'] as string) ||
-      (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ||
+      (req.headers['x-real-ip'] as string) ||
       req.ip;
     await this.turnstile.verify(dto.cfTurnstileToken || '', ip);
     const result = await this.auth.login(dto, ip);
@@ -88,7 +88,7 @@ export class AuthController {
   async verifyEmail(@Body() body: { email: string; code: string }, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
     const ip =
       (req.headers['cf-connecting-ip'] as string) ||
-      (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ||
+      (req.headers['x-real-ip'] as string) ||
       req.ip;
     const result = await this.auth.verifyEmail(body.email, body.code, ip);
     this.setAuthCookie(res, result.token);
