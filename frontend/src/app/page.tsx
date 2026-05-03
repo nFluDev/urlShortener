@@ -5,7 +5,6 @@ import { motion } from 'framer-motion';
 import { ArrowRight, Link2, BarChart2, Shield, Globe, Zap, Users } from 'lucide-react';
 import { useAuthStore } from '@/store/auth-store';
 import { Logo } from '@/components/logo';
-import { ThemeToggle } from '@/components/theme-toggle';
 
 const features = [
   { icon: Zap, title: 'Lightning Fast', desc: 'Redis-cached redirects with sub-millisecond latency.' },
@@ -35,7 +34,6 @@ export default function HomePage() {
               <Link href="/register" className="btn-primary text-sm">Get Started</Link>
             </>
           )}
-          <ThemeToggle />
         </div>
       </nav>
 
