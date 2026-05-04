@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { motion } from 'framer-motion';
-import { ArrowRight, Link2, BarChart2, Shield, Globe, Zap, Users } from 'lucide-react';
+import { ArrowRight, Link2, BarChart2, Shield, Globe, Zap, Users, Download, Monitor, Apple, Terminal, Smartphone } from 'lucide-react';
 import { useAuthStore } from '@/store/auth-store';
 import { Logo } from '@/components/logo';
 import { APP_NAME } from '@/lib/app-config';
@@ -90,6 +90,46 @@ export default function HomePage() {
               <span className="ml-auto text-emerald-400 text-xs">→ 301 Redirect</span>
             </div>
           </div>
+        </motion.div>
+      </section>
+
+      {/* Download CTA */}
+      <section className="px-4 pb-12">
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.4 }}
+          className="max-w-3xl mx-auto card glass text-center"
+        >
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-medium mb-4"
+            style={{ background: 'rgba(99,102,241,0.15)', border: '1px solid rgba(99,102,241,0.3)', color: '#a5b4fc' }}>
+            <Download className="w-3 h-3" /> Native App
+          </div>
+          <h2 className="text-2xl font-bold mb-2">
+            Masaüstünde kullan
+          </h2>
+          <p className="text-slate-400 text-sm mb-6 max-w-md mx-auto">
+            Windows, macOS, Linux ve Android için native uygulama. Dashboard'una her yerden hızlı eriş.
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-3 mb-6">
+            {[
+              { icon: Monitor, label: 'Windows' },
+              { icon: Apple, label: 'macOS' },
+              { icon: Terminal, label: 'Linux' },
+              { icon: Smartphone, label: 'Android' },
+            ].map(({ icon: Icon, label }) => (
+              <div key={label} className="flex items-center gap-1.5 text-xs text-slate-400 px-3 py-1.5 rounded-lg"
+                style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.07)' }}>
+                <Icon className="w-3.5 h-3.5" />
+                {label}
+              </div>
+            ))}
+          </div>
+          <Link href="/download" className="btn-primary inline-flex items-center gap-2">
+            <Download className="w-4 h-4" />
+            Uygulamayı İndir
+            <ArrowRight className="w-4 h-4" />
+          </Link>
         </motion.div>
       </section>
 

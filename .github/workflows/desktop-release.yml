@@ -1,0 +1,105 @@
+name: Desktop Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. v1.0.0)'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux-x64
+            os: ubuntu-22.04
+            args: ''
+          - platform: windows-x64
+            os: windows-latest
+            args: ''
+          - platform: macos-universal
+            os: macos-latest
+            args: '--target universal-apple-darwin'
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+          cache-dependency-path: desktop/package-lock.json
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.os == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: './desktop/src-tauri -> target'
+
+      - name: Install Linux system dependencies
+        if: matrix.os == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            build-essential \
+            curl wget file \
+            libxdo-dev \
+            libssl-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            patchelf \
+            rpm
+
+      - name: Install frontend dependencies
+        working-directory: desktop
+        run: npm install
+
+      - name: Generate Tauri icons from logo
+        working-directory: desktop
+        run: npx tauri icon ../frontend/public/logo.svg
+
+      - name: Build Tauri app
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: ${{ github.ref_name || inputs.tag }}
+          releaseName: 'nFlu ${{ github.ref_name || inputs.tag }}'
+          releaseBody: |
+            ## nFlu Desktop App
+
+            ### Downloads
+            | Platform | File | Notes |
+            |----------|------|-------|
+            | Windows (installer) | `*_x64_en-US.msi` | Recommended |
+            | Windows (portable) | `*_x64-setup.exe` | No install needed |
+            | macOS Universal | `*_universal.dmg` | ARM + Intel |
+            | Linux | `*.AppImage` `*.deb` `*.rpm` | x64 |
+
+            ### macOS Installation
+            > Since this app is not notarized, macOS will show a security warning.
+            > 1. Double-click the `.dmg` and drag nFlu to Applications
+            > 2. Try to open nFlu — dismiss the warning dialog
+            > 3. Open **System Settings → Privacy & Security**
+            > 4. Scroll down and click **"Open Anyway"** next to nFlu
+            > 5. Click **Open** in the confirmation — done!
+          releaseDraft: false
+          prerelease: false
+          projectPath: ./desktop
+          args: ${{ matrix.args }}

@@ -1,0 +1,9 @@
+{
+  "identifier": "default",
+  "description": "Default capabilities for nFlu desktop",
+  "platforms": ["linux", "macOS", "windows"],
+  "windows": ["main"],
+  "permissions": [
+    "core:default"
+  ]
+}

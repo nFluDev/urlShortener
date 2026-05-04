@@ -1,0 +1,73 @@
+name: Android Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. v1.0.0)'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Generate app icons from logo
+        run: |
+          sudo apt-get install -y inkscape
+          declare -A sizes=([mdpi]=48 [hdpi]=72 [xhdpi]=96 [xxhdpi]=144 [xxxhdpi]=192)
+          for dpi in "${!sizes[@]}"; do
+            size="${sizes[$dpi]}"
+            dir="android/app/src/main/res/mipmap-$dpi"
+            mkdir -p "$dir"
+            inkscape --export-type=png --export-width=$size --export-height=$size \
+              -o "$dir/ic_launcher.png" frontend/public/logo.svg
+            cp "$dir/ic_launcher.png" "$dir/ic_launcher_round.png"
+          done
+
+      - name: Decode signing keystore
+        if: ${{ secrets.ANDROID_SIGNING_KEY != '' }}
+        run: |
+          echo "${{ secrets.ANDROID_SIGNING_KEY }}" | base64 -d > /tmp/release.jks
+
+      - name: Build release APK
+        working-directory: android
+        env:
+          KEYSTORE_PATH: ${{ secrets.ANDROID_SIGNING_KEY != '' && '/tmp/release.jks' || '' }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: gradle assembleRelease
+
+      - name: Rename APK
+        run: |
+          TAG="${{ github.ref_name || inputs.tag }}"
+          mv android/app/build/outputs/apk/release/app-release.apk \
+             android/app/build/outputs/apk/release/nFlu-${TAG}-android.apk
+
+      - name: Upload APK to release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name || inputs.tag }}
+          files: android/app/build/outputs/apk/release/nFlu-*-android.apk
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
